@@ -1,0 +1,185 @@
+from typing import Dict, List, Optional, Tuple
+
+
+# K-SURE 위험등급(riskIdx) -> risk_score 변환표.
+# RI1(안전) -> 100 ... RI5(위험) -> 20.
+RISK_INDEX_SCORES = {
+    1: 100,
+    2: 85,
+    3: 65,
+    4: 40,
+    5: 20,
+}
+
+# K-SURE 실데이터가 없을 때 mock overall_risk 레벨을 위험등급 인덱스로 근사한다.
+MOCK_RISK_LEVEL_TO_INDEX = {
+    "Low": 2,
+    "Low-Medium": 2,
+    "Medium": 3,
+    "Medium-High": 4,
+    "High": 5,
+}
+
+# 최종 수출 적합도 점수 가중치 (합계 1.0)
+WEIGHTS = {
+    "market_size": 0.20,
+    "growth_potential": 0.20,
+    "export_fit": 0.25,
+    "competition_score": 0.10,
+    "risk_score": 0.20,
+    "company_readiness": 0.05,
+}
+
+
+def parse_risk_index(raw_value: object) -> Optional[int]:
+    """'RI2', '2', 2 등 다양한 형태의 riskIdx를 1~5 정수로 변환한다."""
+    if raw_value is None:
+        return None
+    text = str(raw_value).strip().upper().replace("RI", "")
+    try:
+        value = int(float(text))
+    except (TypeError, ValueError):
+        return None
+    if value < 1 or value > 5:
+        return None
+    return value
+
+
+def resolve_risk_score(risk: Dict[str, object]) -> Tuple[int, str, bool]:
+    """리스크 dict로부터 (risk_score, 위험등급 라벨, K-SURE 실데이터 여부)를 반환한다.
+
+    K-SURE 실데이터(riskIdx + connected)가 있으면 이를 우선 사용하고,
+    없으면 mock overall_risk 레벨을 근사 위험등급으로 사용한다.
+    """
+    index = parse_risk_index(risk.get("riskIdx"))
+    if index is not None and risk.get("ksure_api_connected"):
+        return RISK_INDEX_SCORES[index], "RI%d" % index, True
+
+    level = str(risk.get("overall_risk", "Medium"))
+    index = MOCK_RISK_LEVEL_TO_INDEX.get(level, 3)
+    return RISK_INDEX_SCORES[index], "RI%d" % index, False
+
+
+def calculate_country_scores(
+    candidate_countries: List[Dict[str, object]],
+    company_profile: Dict[str, object],
+    risk_analysis: List[Dict[str, str]],
+    regulation_analysis: Dict[str, Dict[str, object]],
+) -> List[Dict[str, object]]:
+    risk_lookup = {item["country"]: item for item in risk_analysis}
+    scored_results = []
+
+    for country in candidate_countries:
+        country_name = country["country"]
+        risk = risk_lookup[country_name]
+        regulation = regulation_analysis[country_name]
+
+        market_size = int(country["market_size"])
+        growth_potential = int(country["growth_potential"])
+        export_fit = int(country["export_fit"])
+        competition_intensity = int(country["competition_intensity"])
+        competition_score = 100 - competition_intensity
+        company_readiness = int(company_profile["company_readiness_score"])
+        risk_score, risk_grade, risk_is_real = resolve_risk_score(risk)
+
+        export_suitability_score = int(
+            round(
+                market_size * WEIGHTS["market_size"]
+                + growth_potential * WEIGHTS["growth_potential"]
+                + export_fit * WEIGHTS["export_fit"]
+                + competition_score * WEIGHTS["competition_score"]
+                + risk_score * WEIGHTS["risk_score"]
+                + company_readiness * WEIGHTS["company_readiness"]
+            )
+        )
+
+        matched_industry = risk.get("biztypNm")
+        data_source = "K-SURE" if risk_is_real else "mock"
+
+        priority = _priority_from_score(export_suitability_score)
+        score_reason = _build_score_reason(
+            market_size=market_size,
+            growth_potential=growth_potential,
+            export_fit=export_fit,
+            risk_grade=risk_grade,
+            risk_score=risk_score,
+            risk_is_real=risk_is_real,
+            matched_industry=matched_industry,
+            export_suitability_score=export_suitability_score,
+        )
+
+        scored_country = dict(country)
+        # score와 export_suitability_score를 동일 값으로 유지해 정합성을 보장한다.
+        scored_country["score"] = export_suitability_score
+        scored_country["export_suitability_score"] = export_suitability_score
+        scored_country["competition_score"] = competition_score
+        scored_country["risk_score"] = risk_score
+        scored_country["risk_grade"] = risk_grade
+        scored_country["risk_is_real"] = risk_is_real
+        scored_country["priority"] = priority
+        scored_country["score_reason"] = score_reason
+        # STEP 11: K-SURE 점수 근거 선택 필드
+        scored_country["risk_index"] = risk_grade
+        scored_country["matched_industry"] = matched_industry
+        scored_country["data_source"] = data_source
+        scored_country["summary"] = (
+            "%s | 주요 인증: %s"
+            % (country["summary"], ", ".join(regulation["required_certifications"][:2]))
+        )
+        scored_results.append(scored_country)
+
+    # 최종 수출 적합도 점수 기준 정렬:
+    # 1) export_suitability_score 내림차순
+    # 2) 동점 시 export_fit 내림차순
+    # 3) 그래도 동점 시 growth_potential 내림차순
+    scored_results.sort(
+        key=lambda item: (
+            item["export_suitability_score"],
+            item["export_fit"],
+            item["growth_potential"],
+        ),
+        reverse=True,
+    )
+
+    return scored_results[:3]
+
+
+def _priority_from_score(score: int) -> str:
+    if score >= 85:
+        return "High"
+    if score >= 75:
+        return "Medium"
+    if score >= 65:
+        return "Review"
+    return "Low"
+
+
+def _build_score_reason(
+    market_size: int,
+    growth_potential: int,
+    export_fit: int,
+    risk_grade: str,
+    risk_score: int,
+    risk_is_real: bool,
+    matched_industry: Optional[str],
+    export_suitability_score: int,
+) -> str:
+    if risk_is_real:
+        industry_label = (matched_industry + " ") if matched_industry else ""
+        risk_source = "K-SURE %s위험등급 %s(위험점수 %s)" % (
+            industry_label,
+            risk_grade,
+            risk_score,
+        )
+    else:
+        risk_source = "데모 위험등급 %s(위험점수 %s)" % (risk_grade, risk_score)
+    return (
+        "시장규모 %s, 성장성 %s, 기업 적합도 %s, %s를 반영해 최종 %s점을 산출했습니다."
+        % (
+            market_size,
+            growth_potential,
+            export_fit,
+            risk_source,
+            export_suitability_score,
+        )
+    )

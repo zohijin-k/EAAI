@@ -1,0 +1,596 @@
+import json
+import os
+import time
+import logging
+import threading
+from collections import Counter
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+
+import requests
+
+
+KSURE_RISK_INDEX_URL = "https://apis.data.go.kr/B552696/ksight/riskindex"
+DATASET_NAME = "한국무역보험공사_국가별 업종별 위험지수"
+logger = logging.getLogger("eaai.ksure")
+
+COUNTRY_NAME_MAP = {
+    "United States": "미국",
+    "Vietnam": "베트남",
+    "United Arab Emirates": "아랍에미리트",
+    "Japan": "일본",
+}
+
+# Simple industry -> K-SURE 업종(biztypNm/biztypCd) 매핑.
+INDUSTRY_MAP = [
+    {
+        "keywords": ["food", "식품", "kimchi", "김치", "beverage", "snack", "sauce", "agri", "frozen"],
+        "biztypNm": "식료품 제조업",
+        "biztypCd": "10",
+    },
+    {
+        "keywords": ["cosmetic", "화장품", "beauty", "chemical", "화학"],
+        "biztypNm": "화학물질 및 화학제품 제조업",
+        "biztypCd": "20",
+    },
+    {
+        "keywords": ["textile", "섬유", "apparel", "clothing", "fabric"],
+        "biztypNm": "섬유제품 제조업",
+        "biztypCd": "13",
+    },
+    {
+        "keywords": ["machinery", "기계", "machine", "equipment"],
+        "biztypNm": "기타 기계 및 장비 제조업",
+        "biztypCd": "29",
+    },
+    {
+        "keywords": ["electronics", "전자", "electronic", "device", "semiconductor", "반도체"],
+        "biztypNm": "전자부품·컴퓨터·영상·음향 및 통신장비 제조업",
+        "biztypCd": "26",
+    },
+]
+
+# ── 기본값 (환경변수로 조정 가능) ───────────────────────────────
+_DATASET_CACHE_TTL_SECONDS = 1800        # fresh(=LIVE) 캐시 유효시간 30분
+_RECENT_SUCCESS_TTL_SECONDS = 86400      # stale 재사용 최대 24시간
+
+# fresh 캐시: 이 시간 안에서는 LIVE로 즉시 반환
+_dataset_cache: Dict[str, Any] = {"items": None, "fetched_at": 0.0}
+# 최근 성공(stale 재사용 가능) 캐시
+_successful_dataset_cache: Dict[str, Any] = {"items": None, "fetched_at": 0.0}
+
+# 갱신 상태(안전한 요약 값만 보관 — 원문 예외/키 미보관)
+_state: Dict[str, Any] = {
+    "last_refresh_attempt_at": None,
+    "last_refresh_success_at": None,
+    "last_refresh_error": None,
+}
+
+# single-flight: 캐시 만료/콜드 시 외부 조회를 한 번만 수행하도록 보호
+_refresh_lock = threading.Lock()
+
+
+# ── 환경변수 설정 (검증 + 안전한 기본값) ─────────────────────────
+def _cfg_int(name: str, default: int, minimum: int = 1, maximum: int = 100000) -> int:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        value = int(float(raw))
+    except (TypeError, ValueError):
+        logger.warning("Invalid %s=%r, using default %s", name, raw, default)
+        return default
+    if value < minimum or value > maximum:
+        logger.warning("Out-of-range %s=%s, using default %s", name, value, default)
+        return default
+    return value
+
+
+def _cache_ttl() -> int:
+    return _cfg_int("KSURE_CACHE_TTL_SECONDS", _DATASET_CACHE_TTL_SECONDS)
+
+
+def _stale_max_age() -> int:
+    return _cfg_int("KSURE_STALE_CACHE_MAX_AGE_SECONDS", _RECENT_SUCCESS_TTL_SECONDS)
+
+
+def _iso(timestamp: float) -> str:
+    return datetime.fromtimestamp(timestamp).isoformat(timespec="seconds")
+
+
+def reset_caches() -> None:
+    """테스트/재시작용 캐시 초기화."""
+    _dataset_cache["items"] = None
+    _dataset_cache["fetched_at"] = 0.0
+    _successful_dataset_cache["items"] = None
+    _successful_dataset_cache["fetched_at"] = 0.0
+    _state["last_refresh_attempt_at"] = None
+    _state["last_refresh_success_at"] = None
+    _state["last_refresh_error"] = None
+
+
+def resolve_industry_target(industry: str = "", product: str = "") -> Optional[Dict[str, str]]:
+    text = ("%s %s" % (industry or "", product or "")).lower()
+    for entry in INDUSTRY_MAP:
+        if any(keyword.lower() in text for keyword in entry["keywords"]):
+            return {"biztypNm": entry["biztypNm"], "biztypCd": entry["biztypCd"]}
+    return None
+
+
+# ── 캐시 상태 판정 ───────────────────────────────────────────────
+def _fresh_valid(now: float) -> bool:
+    items = _dataset_cache.get("items")
+    return items is not None and (now - _dataset_cache.get("fetched_at", 0.0)) < _cache_ttl()
+
+
+def _success_valid(now: float) -> bool:
+    items = _successful_dataset_cache.get("items")
+    return items is not None and (now - _successful_dataset_cache.get("fetched_at", 0.0)) < _stale_max_age()
+
+
+def _build_meta(now: float, status: str, fetched_at_ts: Optional[float], is_stale: bool,
+                fallback_reason: Optional[str]) -> Dict[str, Any]:
+    return {
+        "status": status,
+        "source_state": status,
+        "fetched_at": _iso(fetched_at_ts) if fetched_at_ts else None,
+        "cache_age_seconds": int(now - fetched_at_ts) if fetched_at_ts else None,
+        "cache_ttl_seconds": _cache_ttl(),
+        "is_stale": is_stale,
+        "last_refresh_attempt_at": _state["last_refresh_attempt_at"],
+        "last_refresh_success_at": _state["last_refresh_success_at"],
+        "last_refresh_error": _state["last_refresh_error"],
+        "fallback_reason": fallback_reason,
+    }
+
+
+def _serve_recent_or_empty(now: float, fallback_reason: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    if _success_valid(now):
+        logger.info("K-SURE recent-success cache used (stale)")
+        items = _successful_dataset_cache["items"]
+        return items, _build_meta(now, "cached", _successful_dataset_cache["fetched_at"], True, "stale_cache")
+    return [], _build_meta(now, "mock", None, False, fallback_reason)
+
+
+# ── 외부 조회 (bounded timeout + retry) ─────────────────────────
+def _dataset_has_required(items: List[Dict[str, Any]]) -> bool:
+    """분석에 필요한 매핑 국가가 최소 1개 이상 포함되어야 '사용 가능한' 실데이터로 인정."""
+    have = {str(it.get("ctryNm", "")).strip() for it in items}
+    return len(have & set(COUNTRY_NAME_MAP.values())) >= 1
+
+
+def _scan_pages(start_ts: float, budget: Optional[int] = None) -> List[Dict[str, Any]]:
+    api_key = os.getenv("KSURE_API_KEY", "").strip()
+    if not api_key:
+        return []
+    max_pages = _cfg_int("KSURE_MAX_PAGES", 10, minimum=1, maximum=50)
+    total_timeout = budget if budget is not None else _cfg_int(
+        "KSURE_TOTAL_TIMEOUT_SECONDS", 60, minimum=3, maximum=180
+    )
+    wanted = set(COUNTRY_NAME_MAP.values())
+
+    all_items: List[Dict[str, Any]] = []
+    seen_countries = set()
+    for page_number in range(1, max_pages + 1):
+        if (time.time() - start_ts) > total_timeout:
+            logger.warning("K-SURE scan hit total timeout (%ss) at page %s", total_timeout, page_number)
+            break
+        payload = _fetch_ksure_page(api_key=api_key, page_number=page_number)
+        if not payload:
+            continue
+        items = _extract_items(payload)
+        if not items:
+            break
+        all_items.extend(items)
+        for it in items:
+            seen_countries.add(str(it.get("ctryNm", "")).strip())
+        # 필요한 국가를 모두 찾으면 조기 종료 (스캔 시간 단축)
+        if wanted.issubset(seen_countries):
+            logger.info("K-SURE early stop: all required countries found by page %s", page_number)
+            break
+        if len(items) < 100:
+            break
+    return all_items
+
+
+def _do_live_fetch_core(now: float, budget: Optional[int] = None) -> bool:
+    """실제 외부 조회 + 캐시 원자적 갱신. 호출자가 _refresh_lock을 보유한다고 가정.
+
+    필수 국가가 없는 '부분 응답'은 live로 인정하지 않고 이전 캐시를 보존한다
+    (부분 데이터를 live로 잘못 라벨링하는 것을 방지).
+    """
+    _state["last_refresh_attempt_at"] = _iso(now)
+    try:
+        items = _scan_pages(now, budget)
+    except Exception as exc:  # noqa: BLE001 - 외부 호출 방어
+        _state["last_refresh_error"] = "K-SURE 조회 예외 (%s)" % type(exc).__name__
+        logger.warning("K-SURE refresh exception: %s", type(exc).__name__)
+        return False
+
+    if items and _dataset_has_required(items):
+        ts = time.time()
+        _dataset_cache["items"] = items
+        _dataset_cache["fetched_at"] = ts
+        _successful_dataset_cache["items"] = items
+        _successful_dataset_cache["fetched_at"] = ts
+        _state["last_refresh_success_at"] = _iso(ts)
+        _state["last_refresh_error"] = None
+        _persist_cache(items, ts)
+        logger.info("K-SURE refresh success (%s items, required countries present)", len(items))
+        return True
+
+    if items:
+        # 데이터는 받았지만 필수 국가 누락 -> 이전 캐시 보존, live로 승격하지 않음
+        _state["last_refresh_error"] = "부분 응답 (필수 국가 누락 %s items)" % len(items)
+        logger.warning("K-SURE refresh incomplete: required countries missing (%s items)", len(items))
+        return False
+
+    _state["last_refresh_error"] = "K-SURE 조회 실패 (데이터 없음/타임아웃)"
+    logger.warning("K-SURE refresh returned no data")
+    return False
+
+
+def _background_budget() -> int:
+    # 백그라운드/웜업 조회는 아무도 대기하지 않으므로 넉넉하게(완전한 데이터 확보 우선)
+    return _cfg_int("KSURE_TOTAL_TIMEOUT_SECONDS", 60, minimum=3, maximum=180)
+
+
+def _cold_budget() -> int:
+    # 콜드 포그라운드(드묾)는 심사위원이 잠깐 대기할 수 있으므로 짧게 제한
+    return _cfg_int("KSURE_COLD_TOTAL_TIMEOUT_SECONDS", 15, minimum=3, maximum=60)
+
+
+def _trigger_background_refresh() -> bool:
+    """single-flight 백그라운드 갱신. 이미 갱신 중이면 아무것도 하지 않는다."""
+    if not _refresh_lock.acquire(blocking=False):
+        logger.info("K-SURE refresh already in progress (single-flight)")
+        return False
+
+    def worker() -> None:
+        try:
+            _do_live_fetch_core(time.time(), budget=_background_budget())
+        finally:
+            _refresh_lock.release()
+
+    threading.Thread(target=worker, name="ksure-refresh", daemon=True).start()
+    return True
+
+
+def _fresh_result(now: float) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    return _dataset_cache["items"], _build_meta(now, "live", _dataset_cache["fetched_at"], False, None)
+
+
+def get_dataset() -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """공개 진입점: (items, meta) 반환. 판단 요청을 30~60초 블로킹하지 않는다.
+
+    - fresh 캐시 유효 -> LIVE 즉시 반환
+    - fresh 만료 + 이전 성공 캐시 존재 -> stale(CACHED) 즉시 반환 + 백그라운드 갱신 (stale-while-revalidate)
+    - 캐시 전무(콜드) -> single-flight 로 bounded 동기 조회 (없으면 mock)
+    """
+    now = time.time()
+    api_key = os.getenv("KSURE_API_KEY", "").strip()
+
+    if _fresh_valid(now):
+        return _fresh_result(now)
+
+    if not api_key:
+        return _serve_recent_or_empty(now, "no_api_key")
+
+    # stale-while-revalidate: 이전 성공 데이터가 있으면 즉시 반환하고 백그라운드로 갱신
+    if _success_valid(now):
+        _trigger_background_refresh()
+        return _serve_recent_or_empty(now, "stale_while_revalidate")
+
+    # 콜드(캐시 전무): single-flight. 리더 요청만 bounded 동기 조회를 수행하고,
+    # 이미 갱신(예: 기동 웜업)이 진행 중이면 기다리지 않고 즉시 mock 폴백한다.
+    # -> 심사위원 요청이 웜업 완료를 30~60초 대기하는 상황을 방지.
+    if _refresh_lock.acquire(blocking=False):
+        try:
+            now = time.time()
+            if _fresh_valid(now):
+                return _fresh_result(now)
+            if _success_valid(now):
+                return _serve_recent_or_empty(now, "stale_cache")
+            _do_live_fetch_core(now, budget=_cold_budget())
+            now = time.time()
+            if _fresh_valid(now):
+                return _fresh_result(now)
+            return _serve_recent_or_empty(now, "cold_fetch_failed")
+        finally:
+            _refresh_lock.release()
+    # 다른 갱신 진행 중 -> 대기 없이 즉시 폴백 (있으면 stale, 없으면 mock)
+    return _serve_recent_or_empty(time.time(), "refresh_in_progress")
+
+
+def fetch_risk_index_dataset(
+    max_pages: int = 10, force_refresh: bool = False
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """하위호환 래퍼. 내부적으로 get_dataset()을 사용한다."""
+    if force_refresh:
+        with _refresh_lock:
+            _do_live_fetch_core(time.time(), budget=_background_budget())
+    return get_dataset()
+
+
+def warm_up_cache() -> Dict[str, Any]:
+    """서버 기동 시 백그라운드로 공공데이터 캐시를 예열한다 (비블로킹).
+
+    - PUBLIC_DATA_MODE != real 또는 키 없음 -> 스킵 (readiness는 mock으로 표시)
+    - 실패해도 서버 기동을 막지 않는다.
+    """
+    mode = os.getenv("PUBLIC_DATA_MODE", "mock").strip().lower()
+    api_key = os.getenv("KSURE_API_KEY", "").strip()
+    if mode != "real" or not api_key:
+        logger.info("K-SURE warm-up skipped (mode=%s, key=%s)", mode, "present" if api_key else "absent")
+        return {"warming": False, "reason": "disabled_or_no_key"}
+    started = _trigger_background_refresh()
+    logger.info("K-SURE warm-up %s", "started" if started else "already-running")
+    return {"warming": True, "started": started}
+
+
+def get_cache_status() -> Dict[str, Any]:
+    """readiness 용 스냅샷 — 외부 조회를 절대 트리거하지 않는다."""
+    now = time.time()
+    mode = os.getenv("PUBLIC_DATA_MODE", "mock").strip().lower()
+    api_key_present = bool(os.getenv("KSURE_API_KEY", "").strip())
+    refreshing = _refresh_lock.locked()
+
+    if _fresh_valid(now):
+        state = "live"
+        cache_ready = True
+        fetched_at = _dataset_cache["fetched_at"]
+    elif _success_valid(now):
+        state = "cached"
+        cache_ready = True
+        fetched_at = _successful_dataset_cache["fetched_at"]
+    elif mode != "real" or not api_key_present:
+        state = "mock"
+        cache_ready = False
+        fetched_at = None
+    elif refreshing:
+        state = "warming"
+        cache_ready = False
+        fetched_at = None
+    else:
+        state = "unavailable"
+        cache_ready = False
+        fetched_at = None
+
+    return {
+        "state": state,
+        "cache_ready": cache_ready,
+        "is_stale": state == "cached",
+        "cache_age_seconds": int(now - fetched_at) if fetched_at else None,
+        "cache_ttl_seconds": _cache_ttl(),
+        "refreshing": refreshing,
+        "last_success_at": _state["last_refresh_success_at"],
+        "last_refresh_attempt_at": _state["last_refresh_attempt_at"],
+        "last_error": _state["last_refresh_error"],
+        "public_data_mode": mode,
+    }
+
+
+# ── 국가/업종 필터링 ─────────────────────────────────────────────
+def fetch_country_risk(
+    country: str,
+    industry: str = "",
+    product: str = "",
+    max_pages: int = 10,
+) -> Dict[str, Any]:
+    korean_country_name = COUNTRY_NAME_MAP.get(country)
+    if not korean_country_name:
+        return {}
+
+    all_items, meta = get_dataset()
+    if not all_items:
+        return {}
+
+    country_items = [
+        item for item in all_items
+        if str(item.get("ctryNm", "")).strip() == korean_country_name
+    ]
+    if not country_items:
+        logger.info("K-SURE target country not found in dataset: %s", country)
+        return {}
+
+    industry_target = resolve_industry_target(industry, product)
+    selected_item, match_type = _select_item_for_industry(country_items, industry_target)
+
+    return {
+        "connected": True,
+        "country": country,
+        "country_kor": korean_country_name,
+        "risk_index": selected_item.get("riskIdx"),
+        "country_code": selected_item.get("ctryCd"),
+        "country_name": selected_item.get("ctryNm"),
+        "industry_code": selected_item.get("biztypCd"),
+        "industry_name": selected_item.get("biztypNm"),
+        "industry_match_type": match_type,
+        "source": "K-SURE",
+        "dataset_name": DATASET_NAME,
+        "data_status": meta["status"],
+        "source_state": meta["source_state"],
+        "is_stale": meta["is_stale"],
+        "fetched_at": meta["fetched_at"],
+        "cache_age_seconds": meta["cache_age_seconds"],
+        "cache_ttl_seconds": meta["cache_ttl_seconds"],
+        "last_refresh_success_at": meta["last_refresh_success_at"],
+        "fallback_reason": meta["fallback_reason"],
+        "riskIdx": selected_item.get("riskIdx"),
+        "ctryCd": selected_item.get("ctryCd"),
+        "ctryNm": selected_item.get("ctryNm"),
+        "biztypCd": selected_item.get("biztypCd"),
+        "biztypNm": selected_item.get("biztypNm"),
+        "raw_items_count": len(country_items),
+        "scanned_items_count": len(all_items),
+    }
+
+
+def _select_item_for_industry(
+    country_items: List[Dict[str, Any]],
+    industry_target: Optional[Dict[str, str]],
+) -> tuple:
+    if industry_target:
+        target_name = industry_target["biztypNm"]
+        target_code = industry_target["biztypCd"]
+        for item in country_items:
+            if str(item.get("biztypNm", "")).strip() == target_name:
+                return item, "exact_name"
+        for item in country_items:
+            if str(item.get("biztypCd", "")).strip() == target_code:
+                return item, "code"
+        for item in country_items:
+            biztyp_nm = str(item.get("biztypNm", "")).strip()
+            if biztyp_nm and (target_name in biztyp_nm or biztyp_nm in target_name):
+                return item, "partial"
+    representative = _most_common_by_risk_index(country_items)
+    return representative, "representative"
+
+
+def _most_common_by_risk_index(country_items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    risk_values = [
+        str(item.get("riskIdx")).strip()
+        for item in country_items
+        if item.get("riskIdx") is not None
+    ]
+    if not risk_values:
+        return country_items[0]
+    most_common_value = Counter(risk_values).most_common(1)[0][0]
+    for item in country_items:
+        if str(item.get("riskIdx")).strip() == most_common_value:
+            return item
+    return country_items[0]
+
+
+def fetch_credit_rating(country: str) -> Dict[str, Any]:
+    return {}
+
+
+def fetch_buyer_risk(country: str) -> Dict[str, Any]:
+    return {}
+
+
+# ── 선택적 캐시 영속화 (기본 OFF) ────────────────────────────────
+def _persistence_path() -> Optional[str]:
+    if os.getenv("ENABLE_CACHE_PERSISTENCE", "false").strip().lower() != "true":
+        return None
+    return os.getenv("KSURE_CACHE_FILE", "").strip() or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+        ".ksure_cache.json",
+    )
+
+
+def _persist_cache(items: List[Dict[str, Any]], ts: float) -> None:
+    path = _persistence_path()
+    if not path:
+        return
+    try:  # 원자적 쓰기 (tmp + rename). 비밀키는 저장하지 않음.
+        tmp = "%s.tmp" % path
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump({"items": items, "fetched_at": ts}, fh, ensure_ascii=False)
+        os.replace(tmp, path)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("K-SURE cache persist failed: %s", type(exc).__name__)
+
+
+def load_persisted_cache() -> bool:
+    """서버 기동 시 영속 캐시를 로드해 stale(재사용 가능) 캐시로 표시한다."""
+    path = _persistence_path()
+    if not path or not os.path.exists(path):
+        return False
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        items = data.get("items")
+        ts = float(data.get("fetched_at", 0.0))
+        if not isinstance(items, list) or not items:
+            return False
+        if (time.time() - ts) >= _stale_max_age():
+            return False
+        # 로드 데이터는 LIVE가 아니라 stale(재사용 가능) 캐시로만 취급
+        _successful_dataset_cache["items"] = items
+        _successful_dataset_cache["fetched_at"] = ts
+        logger.info("K-SURE persisted cache loaded (%s items, stale)", len(items))
+        return True
+    except Exception as exc:  # noqa: BLE001 - 손상 파일이 기동을 막지 않도록
+        logger.warning("K-SURE persisted cache load failed: %s", type(exc).__name__)
+        return False
+
+
+# ── HTTP / 파싱 유틸 ────────────────────────────────────────────
+def _redact_url(url: str) -> str:
+    """로그에서 serviceKey(비밀키)를 제거한다."""
+    import re
+    return re.sub(r"serviceKey=[^&]+", "serviceKey=***", url)
+
+
+def _extract_items(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
+    response_wrapper = payload.get("response", {})
+    body = response_wrapper.get("body", {})
+    items = body.get("items", {})
+    item = items.get("item") if isinstance(items, dict) else None
+    if item is None:
+        body = payload.get("body", {})
+        items = body.get("items", {})
+        item = items.get("item") if isinstance(items, dict) else None
+    if isinstance(item, dict):
+        return [item]
+    if isinstance(item, list):
+        return item
+    return []
+
+
+def _looks_like_xml(text: str) -> bool:
+    preview = text.lstrip()[:100]
+    return preview.startswith("<?xml") or preview.startswith("<OpenAPI_ServiceResponse")
+
+
+def _is_success_response(payload: Dict[str, Any]) -> bool:
+    response_wrapper = payload.get("response", {})
+    header = response_wrapper.get("header", {})
+    result_code = header.get("resultCode")
+    if result_code in [0, "0", "00"]:
+        return True
+    legacy_header = payload.get("header", {})
+    legacy_result_code = legacy_header.get("resultCode")
+    return legacy_result_code in [0, "0", "00"]
+
+
+def _fetch_ksure_page(api_key: str, page_number: int) -> Dict[str, Any]:
+    """단일 페이지 조회 — bounded (connect/read) timeout + 제한된 재시도. 비밀키는 로그에 노출하지 않는다."""
+    connect_to = _cfg_int("KSURE_CONNECT_TIMEOUT_SECONDS", 5, minimum=1, maximum=60)
+    read_to = _cfg_int("KSURE_READ_TIMEOUT_SECONDS", 12, minimum=1, maximum=60)
+    max_retries = _cfg_int("KSURE_MAX_RETRIES", 2, minimum=0, maximum=5)
+    request_params = {"pageNo": page_number, "numOfRows": 100, "_type": "json"}
+
+    last_exc_type = None
+    for attempt in range(max_retries + 1):
+        try:
+            response = requests.get(
+                KSURE_RISK_INDEX_URL,
+                params={"serviceKey": api_key, **request_params},
+                timeout=(connect_to, read_to),
+            )
+            logger.debug("K-SURE page %s -> HTTP %s (%s)", page_number,
+                         response.status_code, _redact_url(response.url))
+            response.raise_for_status()
+            try:
+                payload = response.json()
+            except ValueError:
+                logger.warning("K-SURE page %s JSON parse failed (xml=%s)",
+                               page_number, _looks_like_xml(response.text))
+                return {}
+        except Exception as exc:  # noqa: BLE001
+            last_exc_type = type(exc).__name__
+            if attempt < max_retries:
+                time.sleep(min(0.5 * (attempt + 1), 2.0))
+                continue
+            logger.warning("K-SURE page %s failed after %s tries (%s)",
+                           page_number, max_retries + 1, last_exc_type)
+            return {}
+
+        if not _is_success_response(payload):
+            logger.warning("K-SURE page %s resultCode indicates failure", page_number)
+            return {}
+        return payload
+    return {}

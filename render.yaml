@@ -1,0 +1,20 @@
+# Render.com 배포 예시 (백엔드). Secrets 는 대시보드에서 설정한다.
+services:
+  - type: web
+    name: eaai-backend
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    envVars:
+      - key: PUBLIC_DATA_MODE
+        value: real
+      - key: ENABLE_STARTUP_WARMUP
+        value: "true"
+      - key: AI_MODE
+        value: mock
+      - key: ALLOWED_ORIGINS
+        sync: false      # 배포 프론트 오리진을 대시보드에서 설정
+      - key: KSURE_API_KEY
+        sync: false      # secret — 대시보드에서 설정
