@@ -37,7 +37,7 @@ export function PublicDataIntelligence({
   return (
     <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-card">
       {/* source status row */}
-      <div className="grid grid-cols-1 gap-4 border-b border-slate-100 p-7 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 border-b border-slate-100 p-4 sm:p-7 md:grid-cols-3">
         {sources.map((src, i) => {
           const isKsure = src.name.startsWith("K-SURE");
           const ds = isKsure ? ksureStatus : "mock";
@@ -52,7 +52,7 @@ export function PublicDataIntelligence({
               transition={{ duration: 0.4, delay: i * 0.1 }}
               className={`rounded-2xl border-2 bg-white p-4 ${cfg.border}`}
             >
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-2xl">{meta.icon}</span>
                 <span className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${cfg.badge}`}>
                   <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot} ${ds !== "mock" ? "animate-ping-slow" : ""}`} />
@@ -68,7 +68,7 @@ export function PublicDataIntelligence({
       </div>
 
       {/* flow diagram */}
-      <div className="bg-slate-50/60 px-7 py-7">
+      <div className="bg-slate-50/60 px-4 py-7 sm:px-7">
         <p className="mb-5 text-[10px] font-bold uppercase tracking-[0.24em] text-slate-400">
           How public data drives the AI decision
         </p>

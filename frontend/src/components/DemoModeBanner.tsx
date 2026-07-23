@@ -1,12 +1,12 @@
 export function DemoModeBanner() {
   return (
     <div className="rounded-[22px] border border-accent-200 bg-accent-50 px-5 py-4">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-400/20 text-accent-500 text-sm font-bold">
             ⚡
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-bold text-accent-700">
               Mock + Real Adapter 기반 발표용 데모 모드
             </p>
@@ -15,7 +15,7 @@ export function DemoModeBanner() {
             </p>
           </div>
         </div>
-        <div className="flex gap-2 flex-shrink-0">
+        <div className="flex max-w-full flex-wrap gap-2">
           <span className="rounded-full border border-accent-300 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-accent-600">
             K-SURE Ready
           </span>

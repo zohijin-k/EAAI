@@ -24,7 +24,7 @@ export function EmptyState() {
   return (
     <div className="rounded-[28px] border border-slate-200 bg-white shadow-card overflow-hidden">
       {/* Top banner */}
-      <div className="bg-hero-gradient px-8 py-8">
+      <div className="bg-hero-gradient px-5 py-7 sm:px-8 sm:py-8">
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-accent-400 mb-2">
           AI Export Report
         </p>
@@ -37,7 +37,7 @@ export function EmptyState() {
         </p>
 
         {/* Workflow preview animation */}
-        <div className="mt-6 flex items-center gap-1 overflow-hidden">
+        <div className="mt-6 flex flex-wrap items-center gap-1">
           {WORKFLOW_PREVIEW.map((step, index) => {
             const isActive = index === activeIdx;
             const isPast = index < activeIdx;
@@ -78,11 +78,11 @@ export function EmptyState() {
       </div>
 
       {/* Feature grid */}
-      <div className="p-8">
+      <div className="p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-4">
           이런 분석 결과를 받게 됩니다
         </p>
-        <div className="grid grid-cols-3 gap-4 mb-4">
+        <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FeatureCard
             icon="🏆"
             title="추천 국가 TOP3"
@@ -99,7 +99,7 @@ export function EmptyState() {
             body="5단계 수출 실행 플랜 자동 생성"
           />
         </div>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FeatureCard
             icon="✅"
             title="인증/규제 체크리스트"
@@ -119,9 +119,9 @@ export function EmptyState() {
       </div>
 
       {/* Data sources */}
-      <div className="border-t border-slate-100 px-8 py-5 bg-slate-50 flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-5 py-5 sm:px-8">
         <p className="text-xs font-semibold text-slate-400">Connected Public Data</p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2 sm:gap-3">
           {[
             { label: "K-SURE", connected: true },
             { label: "KOTRA", connected: false },

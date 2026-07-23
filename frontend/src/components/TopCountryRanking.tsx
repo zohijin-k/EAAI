@@ -55,7 +55,7 @@ export function TopCountryRanking({ countries }: { countries: CountryScore[] }) 
           >
             {/* Card header strip */}
             <div
-              className={`flex items-center justify-between border-b border-slate-100 bg-gradient-to-r ${cfg.headerBg} px-6 py-3`}
+              className={`flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-gradient-to-r ${cfg.headerBg} px-4 py-3 sm:px-6`}
             >
               <div className="flex items-center gap-3">
                 <span className="text-2xl">{cfg.crown}</span>
@@ -77,7 +77,7 @@ export function TopCountryRanking({ countries }: { countries: CountryScore[] }) 
             </div>
 
             {/* Card body */}
-            <div className="grid grid-cols-[auto_1fr] gap-6 p-6">
+            <div className="grid grid-cols-1 gap-5 p-4 sm:grid-cols-[auto_1fr] sm:gap-6 sm:p-6">
               {/* Circle gauge */}
               <div className="flex flex-col items-center gap-2">
                 <CircleProgress

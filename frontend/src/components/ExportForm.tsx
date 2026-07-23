@@ -70,7 +70,7 @@ export function ExportForm({
 
       {/* Form */}
       <form className="p-5 space-y-4" onSubmit={onSubmit}>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FieldGroup label="지역 (Region)" hint="운영 거점">
             <input className={fieldClass} value={form.region}
               onChange={(e) => onChange("region", e.target.value)} placeholder="예: Jeonbuk" />
@@ -81,7 +81,7 @@ export function ExportForm({
           </FieldGroup>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FieldGroup label="제품 (Product)" hint="수출 대표 제품">
             <input className={fieldClass} value={form.product}
               onChange={(e) => onChange("product", e.target.value)} placeholder="예: kimchi" />
@@ -92,7 +92,7 @@ export function ExportForm({
           </FieldGroup>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FieldGroup label="기업 규모" hint="수출 대응 역량">
             <select className={fieldClass} value={form.company_size}
               onChange={(e) => onChange("company_size", e.target.value)}>

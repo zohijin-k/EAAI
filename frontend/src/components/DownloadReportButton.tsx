@@ -23,7 +23,7 @@ export function DownloadReportButton({
       whileHover={loading ? {} : { y: -2, boxShadow: "0 14px 40px rgba(11,31,58,0.25)" }}
       whileTap={loading ? {} : { scale: 0.98 }}
       className={[
-        "group inline-flex items-center gap-2.5 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.16em] transition-colors disabled:cursor-wait disabled:opacity-80",
+        "group inline-flex max-w-full flex-wrap items-center justify-center gap-2.5 rounded-full px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] transition-colors disabled:cursor-wait disabled:opacity-80 sm:px-5 sm:tracking-[0.16em]",
         dark
           ? "border border-white/15 bg-white/10 text-white hover:bg-white/15"
           : "border border-slate-200 bg-white text-navy-950 shadow-card hover:border-accent-300",

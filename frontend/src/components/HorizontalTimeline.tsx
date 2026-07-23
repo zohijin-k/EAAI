@@ -11,10 +11,10 @@ const PHASE = [
 
 export function HorizontalTimeline({ roadmap }: { roadmap: RoadmapStep[] }) {
   return (
-    <div className="overflow-x-auto pb-2">
-      <div className="relative flex min-w-[900px] gap-4 xl:min-w-0">
+    <div className="pb-2">
+      <div className="relative grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:flex">
         {/* connector line */}
-        <div className="absolute left-8 right-8 top-7 h-0.5 bg-gradient-to-r from-blue-400 via-accent-400 to-navy-800" />
+        <div className="absolute left-8 right-8 top-7 hidden h-0.5 bg-gradient-to-r from-blue-400 via-accent-400 to-navy-800 xl:block" />
 
         {roadmap.map((step, i) => {
           const cfg = PHASE[i % PHASE.length]!;

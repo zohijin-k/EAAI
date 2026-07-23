@@ -13,7 +13,8 @@
 
 body {
   margin: 0;
-  min-width: 1024px;
+  min-width: 0;
+  overflow-x: hidden;
   background-color: #F6F8FB;
 }
 
@@ -25,6 +26,8 @@ body {
 
 #root {
   min-height: 100vh;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 ::-webkit-scrollbar {

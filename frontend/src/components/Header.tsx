@@ -10,8 +10,8 @@ export function Header() {
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 h-64 w-[600px] rounded-full bg-accent-400/10 blur-[80px] pointer-events-none" />
 
       {/* Top nav bar */}
-      <div className="relative z-10 mx-auto max-w-[1440px] flex items-center justify-between px-10 pt-7 pb-2">
-        <div className="flex items-center gap-3">
+      <div className="relative z-10 mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-4 px-4 pb-2 pt-5 sm:px-10 md:flex-row md:items-center md:pt-7">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-gradient text-navy-950 font-black text-sm tracking-tight shadow-glow-accent">
             EA
           </div>
@@ -29,10 +29,10 @@ export function Header() {
       </div>
 
       {/* Hero content */}
-      <div className="relative z-10 mx-auto max-w-[1440px] px-10 pt-14 pb-40 grid grid-cols-[minmax(0,1fr)_500px] gap-14 items-center">
+      <div className="relative z-10 mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-8 px-4 pb-24 pt-8 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,500px)] lg:gap-14 lg:pb-40 lg:pt-14">
         {/* Left */}
         <div className="animate-fade-in">
-          <div className="rounded-[34px] border border-white/10 bg-navy-950/58 px-8 py-8 shadow-2xl backdrop-blur-md">
+          <div className="rounded-[28px] border border-white/10 bg-navy-950/58 px-5 py-6 shadow-2xl backdrop-blur-md sm:rounded-[34px] sm:px-8 sm:py-8">
           <div className="mb-7 flex flex-wrap gap-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200/55 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800 uppercase tracking-[0.24em] shadow-sm">
               <span className="relative flex h-2 w-2">
@@ -46,7 +46,7 @@ export function Header() {
             </span>
           </div>
 
-          <h1 className="text-[62px] font-extrabold leading-[1.06] tracking-tight text-white [text-wrap:balance]">
+          <h1 className="text-[39px] font-extrabold leading-[1.08] tracking-tight text-white [text-wrap:balance] sm:text-[50px] lg:text-[62px]">
             AI가 기업의<br />
             <span className="bg-gradient-to-r from-mint-200 via-emerald-300 to-mint-100 bg-clip-text text-transparent">
               첫 번째
@@ -70,11 +70,11 @@ export function Header() {
             <span className="rounded-full px-3 py-1 text-sm text-slate-200">을 자동 생성합니다.</span>
           </div>
 
-          <div className="mt-10 flex items-center gap-4">
+          <div className="mt-10 flex flex-wrap items-center gap-3 sm:gap-4">
             <span className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-300">
               Connected with
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {[
                 { label: "K-SURE", active: true },
                 { label: "KOTRA", active: false },
@@ -99,7 +99,7 @@ export function Header() {
         </div>
 
         {/* Right: World map + floating cards */}
-        <div className="relative h-[420px]">
+        <div className="relative h-[300px] sm:h-[360px] lg:h-[420px]">
           <HeroMapPanel />
         </div>
       </div>
@@ -151,21 +151,21 @@ function HeroMapPanel() {
 
       {/* Floating country cards */}
       <FloatingCountryCard
-        className="absolute top-8 right-6 animate-float"
+        className="absolute right-2 top-5 animate-float sm:right-6 sm:top-8"
         flag="🇺🇸"
         country="United States"
         score={92}
         rank={1}
       />
       <FloatingCountryCard
-        className="absolute bottom-16 right-12 animate-float-2"
+        className="absolute bottom-8 right-5 animate-float-2 sm:bottom-16 sm:right-12"
         flag="🇻🇳"
         country="Vietnam"
         score={84}
         rank={2}
       />
       <FloatingCountryCard
-        className="absolute top-[45%] left-6 animate-float-3"
+        className="absolute left-2 top-[42%] animate-float-3 sm:left-6 sm:top-[45%]"
         flag="🇦🇪"
         country="UAE"
         score={78}
@@ -193,7 +193,7 @@ function FloatingCountryCard({
 
   return (
     <div
-      className={`${className} rounded-2xl border border-white/15 bg-navy-950/70 px-4 py-3 backdrop-blur-md shadow-hero w-[180px]`}
+      className={`${className} w-[150px] rounded-2xl border border-white/15 bg-navy-950/70 px-3 py-3 backdrop-blur-md shadow-hero sm:w-[180px] sm:px-4`}
     >
       <div className="flex items-center justify-between gap-2 mb-2">
         <span className="text-xl">{flag}</span>

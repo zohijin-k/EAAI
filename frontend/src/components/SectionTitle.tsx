@@ -12,8 +12,8 @@ export function SectionTitle({
   aside?: ReactNode;
 }) {
   return (
-    <div className="flex items-end justify-between gap-6 mb-5">
-      <div>
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4 sm:gap-6">
+      <div className="min-w-0">
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-accent-500 mb-1.5">
           {eyebrow}
         </p>
@@ -22,7 +22,7 @@ export function SectionTitle({
           <p className="mt-1.5 text-sm leading-6 text-slate-500">{description}</p>
         )}
       </div>
-      {aside && <div className="flex-shrink-0">{aside}</div>}
+      {aside && <div className="max-w-full flex-shrink-0">{aside}</div>}
     </div>
   );
 }

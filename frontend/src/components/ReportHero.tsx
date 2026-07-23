@@ -39,8 +39,8 @@ export function ReportHero({
 
       <div className="relative z-10">
         {/* top bar */}
-        <div className="mb-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-400/20 text-lg">🤖</span>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.34em] text-accent-400">AI Export Report</p>
@@ -64,11 +64,11 @@ export function ReportHero({
               </span>
             </div>
 
-            <div className="flex items-center gap-5">
-              <span className="text-7xl leading-none drop-shadow-lg">{flag(country.country)}</span>
-              <div>
-                <h1 className="text-[44px] font-black leading-[1.02] tracking-tight md:text-[52px]">{country.country}</h1>
-                <div className="mt-2 flex items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-3 sm:gap-5">
+              <span className="text-5xl leading-none drop-shadow-lg sm:text-7xl">{flag(country.country)}</span>
+              <div className="min-w-0">
+                <h1 className="break-words text-[34px] font-black leading-[1.02] tracking-tight sm:text-[44px] md:text-[52px]">{country.country}</h1>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
                   <StarRating count={stars} />
                   {risk && (
                     <span className="text-sm text-slate-300">
@@ -91,7 +91,7 @@ export function ReportHero({
           </div>
 
           {/* score */}
-          <div className="flex flex-col items-center gap-3 rounded-[28px] border border-white/10 bg-white/5 px-8 py-7">
+          <div className="flex min-w-0 flex-col items-center gap-3 rounded-[28px] border border-white/10 bg-white/5 px-4 py-7 sm:px-8">
             <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-slate-400">Export Suitability Score</p>
             <CircleProgress
               value={country.export_suitability_score}

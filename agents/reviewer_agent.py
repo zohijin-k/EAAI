@@ -128,6 +128,7 @@ def review_strategy(
             "OpenRouter" if result["source"] == "openrouter" else "규칙 기반"
         ),
         "Reviewer verdict: %s" % review["verdict"],
+        "Review Summary: %s" % review["review_summary"],
     ]
     if result["fallback_reason"]:
         output["agent_trace"].append(

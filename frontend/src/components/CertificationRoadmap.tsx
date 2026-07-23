@@ -26,7 +26,7 @@ function difficultyFor(index: number, cert: string) {
 export function CertificationRoadmap({ items }: { items: string[] }) {
   return (
     <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-card">
-      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-7 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-4 sm:px-7">
         <div className="flex items-center gap-2">
           <span className="text-lg">📋</span>
           <p className="text-sm font-extrabold text-navy-950">Certification Roadmap</p>
@@ -46,14 +46,14 @@ export function CertificationRoadmap({ items }: { items: string[] }) {
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.4, delay: i * 0.06 }}
-              className="flex items-center gap-4 px-7 py-4 transition-colors hover:bg-slate-50"
+              className="flex flex-wrap items-center gap-3 px-4 py-4 transition-colors hover:bg-slate-50 sm:flex-nowrap sm:gap-4 sm:px-7"
             >
               <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-xl">
                 {iconFor(cert)}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-bold text-navy-950">{cert}</p>
-                <div className="mt-1 flex items-center gap-2">
+                <div className="mt-1 flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                     Status · Required
                   </span>
@@ -62,7 +62,7 @@ export function CertificationRoadmap({ items }: { items: string[] }) {
                   </span>
                 </div>
               </div>
-              <div className="flex-shrink-0 text-right">
+              <div className="ml-14 flex-shrink-0 text-left sm:ml-0 sm:text-right">
                 <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">Expected Time</p>
                 <p className="text-sm font-extrabold text-navy-950">{diff.weeks}</p>
               </div>

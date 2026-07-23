@@ -206,6 +206,9 @@ def test_pipeline_response_keeps_schema_and_adds_metadata(monkeypatch):
         assert key in result
     assert result["ai_metadata"]["source"] == "mock"
     assert result["review"]["verdict"] == "approved"
+    assert any(item.startswith("Reviewer Agent:") for item in result["agent_trace"])
+    assert any(item.startswith("Reviewer verdict:") for item in result["agent_trace"])
+    assert any(item.startswith("Review Summary:") for item in result["agent_trace"])
 
 
 def test_strategy_real_mode_missing_key_uses_fallback(monkeypatch):

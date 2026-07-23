@@ -28,9 +28,9 @@ export function DecisionFlow({
   ];
 
   return (
-    <div className="relative rounded-[28px] border border-slate-200 bg-white p-8 shadow-card">
+    <div className="relative rounded-[28px] border border-slate-200 bg-white p-4 shadow-card sm:p-8">
       {/* vertical line */}
-      <div className="absolute left-[43px] top-12 bottom-12 w-0.5 bg-gradient-to-b from-accent-400 via-blue-400 to-navy-800" />
+      <div className="absolute bottom-12 left-[39px] top-12 w-0.5 bg-gradient-to-b from-accent-400 via-blue-400 to-navy-800 sm:left-[43px]" />
 
       <div className="space-y-4">
         {steps.map((s, i) => (
@@ -40,12 +40,12 @@ export function DecisionFlow({
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.4, delay: i * 0.1 }}
-            className="relative flex items-center gap-5"
+            className="relative flex items-start gap-3 sm:items-center sm:gap-5"
           >
             <div className="relative z-10 flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl border-2 border-accent-200 bg-white text-xl shadow-sm">
               {s.icon}
             </div>
-            <div className="flex flex-1 items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 px-5 py-3.5">
+            <div className="flex min-w-0 flex-1 flex-col items-start justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">

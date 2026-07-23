@@ -158,14 +158,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8FB]">
+    <div className="min-h-screen min-w-0 overflow-x-hidden bg-[#F6F8FB]">
       {loading && <LoadingOverlay />}
 
       {/* Hero */}
       <Header />
 
       {/* Presentation mode toggle */}
-      <div className="no-print mx-auto flex max-w-[1440px] items-center justify-end px-8 pt-4">
+      <div className="no-print mx-auto flex max-w-[1440px] items-center justify-end px-4 pt-4 sm:px-8">
         <button
           type="button"
           onClick={togglePresentation}
@@ -182,7 +182,7 @@ export default function App() {
       </div>
 
       {/* Main content */}
-      <main className="mx-auto max-w-[1440px] px-8 py-6 pb-24">
+      <main className="mx-auto min-w-0 max-w-[1440px] px-4 py-6 pb-24 sm:px-8">
         {/* Grid: left sidebar (sticky) + right main */}
         <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[380px_minmax(0,1fr)]">
 
