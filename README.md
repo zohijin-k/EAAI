@@ -1,6 +1,6 @@
-# Export Agent AI MVP
+# Export Agent AI
 
-산업통상부 공공데이터 활용 공모전용 `Export Agent AI` MVP입니다. 현재는 mock data 기반이지만, 회사 분석부터 국가 추천, 리스크/규제 분석, 실행 로드맵 생성까지 AI Agent 서비스처럼 보이는 흐름으로 구성되어 있습니다.
+산업통상부 공공데이터 활용 공모전용 `Export Agent AI`입니다. K-SURE 실데이터와 선택적 OpenAI Strategy/Reviewer Agent를 사용하며, 외부 서비스 장애 시 안전한 mock fallback을 제공합니다.
 
 ## STEP 3 완료 내용
 
@@ -347,7 +347,7 @@ python scripts/production_smoke_test.py --base-url http://127.0.0.1:8001
 | `KSURE_COLD_TOTAL_TIMEOUT_SECONDS` | 15 | 콜드 조회 예산 |
 | `ENABLE_CACHE_PERSISTENCE` | false | JSON 캐시 영속화 |
 
-## AI 설정
+## OpenAI Strategy + Reviewer 설정
 
 루트 `.env.example` 파일:
 
@@ -355,16 +355,20 @@ python scripts/production_smoke_test.py --base-url http://127.0.0.1:8001
 OPENAI_API_KEY=
 AI_MODE=mock
 OPENAI_MODEL=gpt-4o-mini
+OPENAI_TIMEOUT_SECONDS=30
+OPENAI_MAX_OUTPUT_TOKENS=1800
+ENABLE_REVIEWER_AGENT=true
 PUBLIC_DATA_MODE=mock
 KOTRA_API_KEY=
 KSURE_API_KEY=
 EXIM_API_KEY=
 ```
 
-- `AI_MODE` 기본값은 `mock`입니다.
-- `OPENAI_API_KEY`가 없어도 서버는 정상 실행됩니다.
-- `AI_MODE=real`로 바꾸더라도 실제 OpenAI 호출은 아직 연결되지 않았고, 안전하게 mock fallback으로 동작합니다.
-- `PUBLIC_DATA_MODE=real`로 바꾸더라도 실제 공공데이터 호출은 아직 연결되지 않았고, 안전하게 mock fallback 또는 확장용 정규화 구조로 동작합니다.
+- `AI_MODE=mock`: OpenAI를 호출하지 않고 결정론적 Strategy와 규칙 기반 Reviewer를 사용합니다.
+- `AI_MODE=real` + `OPENAI_API_KEY`: Strategy와 Reviewer가 동기 OpenAI JSON 호출을 각각 한 번 수행합니다.
+- real 모드에서 키가 없거나 timeout, SDK 예외, JSON 파싱 오류가 발생하면 분석 요청은 실패하지 않고 mock 결과로 fallback합니다. 이유는 로그, `ai_metadata`, `review`에 기록됩니다.
+- `ENABLE_REVIEWER_AGENT=false`이면 Reviewer를 건너뛰고 Strategy 결과를 그대로 사용합니다.
+- API 키는 Git에 커밋하지 말고 Railway Secret으로만 설정합니다.
 - `.env` 파일은 커밋하지 마세요.
 
 ## 실행 방법
@@ -415,16 +419,34 @@ npm run dev
 }
 ```
 
-## 실제 OpenAI 연동 전 구조
+## OpenAI 호출 구조
 
 - `services/openai_service.py`
   - `get_ai_mode()`
-  - `generate_ai_strategy_summary()`
-  - `generate_ai_roadmap_comment()`
+  - `get_ai_status()`
+  - `run_ai_json_task()`
 - `prompts/strategy_prompt.py`
-  - `build_strategy_prompt()`
-- 기본 모드는 `mock`
-- `real` 모드는 구조만 준비되어 있으며, API 키가 없으면 자동으로 mock fallback
+  - Strategy JSON 계약과 근거 제한
+- `agents/reviewer_agent.py`, `prompts/reviewer_prompt.py`
+  - Strategy의 정합성·위험 모순·인증 누락·환각·실행 가능성 검토
+- 흐름: Company → Market → Risk → Regulation → Strategy → Reviewer → API 응답
+
+## Railway 배포 변수
+
+```bash
+AI_MODE=real
+OPENAI_API_KEY=<secret>
+OPENAI_MODEL=gpt-4o-mini
+OPENAI_TIMEOUT_SECONDS=30
+OPENAI_MAX_OUTPUT_TOKENS=1800
+ANALYZE_TIMEOUT_SECONDS=60
+ENABLE_REVIEWER_AGENT=true
+```
+
+배포 후 `GET /api/ready`에서 `ai.state=configured`, `ai.model`,
+`ai.reviewer_enabled=true`를 확인하세요. readiness는 비용과 지연을 피하기 위해 OpenAI
+네트워크 호출을 수행하지 않습니다. 실제 분석 후 `ai_metadata.source=openai`와
+`review.source=openai`, Agent Trace의 Reviewer verdict를 확인하면 됩니다.
 
 ## 공공데이터 어댑터 구조
 

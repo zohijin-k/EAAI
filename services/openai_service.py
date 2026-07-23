@@ -1,106 +1,222 @@
+"""OpenAI JSON task runner with lazy initialization and safe fallback."""
+
+import json
+import logging
 import os
-from typing import Any, Dict
+from threading import Lock
+from typing import Any, Callable, Dict, Optional
 
-from dotenv import load_dotenv
+logger = logging.getLogger("eaai.openai")
 
-from prompts.strategy_prompt import build_strategy_prompt
-
-
-load_dotenv()
+DEFAULT_MODEL = "gpt-4o-mini"
+_client: Any = None
+_client_key: Optional[str] = None
+_client_lock = Lock()
 
 
 def get_ai_mode() -> str:
     mode = os.getenv("AI_MODE", "mock").strip().lower()
-    if mode not in ["mock", "real"]:
-        return "mock"
-    return mode
+    return mode if mode in ("mock", "real") else "mock"
 
 
-def generate_ai_strategy_summary(context: Dict[str, Any]) -> str:
-    ai_mode = get_ai_mode()
-    api_key = os.getenv("OPENAI_API_KEY", "").strip()
-    _prompt = build_strategy_prompt(context)
-
-    if ai_mode == "real" and api_key:
-        return _generate_real_mode_placeholder(context)
-
-    return _generate_mock_summary(context, ai_mode, api_key)
+def get_openai_model() -> str:
+    return os.getenv("OPENAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
 
 
-def generate_ai_roadmap_comment(context: Dict[str, Any]) -> str:
-    ai_mode = get_ai_mode()
-    recommended_country = context.get("recommended_country", "")
-    required_certifications = context.get("required_certifications", [])
-    top_risk = context.get("top_risk", "")
+def get_ai_status() -> Dict[str, Any]:
+    mode = get_ai_mode()
+    has_key = bool(os.getenv("OPENAI_API_KEY", "").strip())
+    state = "mock" if mode == "mock" else ("configured" if has_key else "unavailable")
+    return {
+        "state": state,
+        "model": get_openai_model(),
+        "reviewer_enabled": is_reviewer_enabled(),
+    }
 
-    if ai_mode == "real" and os.getenv("OPENAI_API_KEY", "").strip():
-        return (
-            "AI 코멘트: 실제 OpenAI 연동이 준비되면 %s 시장 전용 실행 조언을 동적으로 생성할 수 있습니다."
-            % recommended_country
-        )
 
-    return (
-        "AI 코멘트: %s 진출 전 %s 준비를 우선 완료하고, %s에 대한 대응 계획을 사전에 문서화하는 것이 좋습니다."
-        % (
-            recommended_country,
-            ", ".join(required_certifications[:2]) if required_certifications else "핵심 인증",
-            top_risk if top_risk else "핵심 리스크",
-        )
+def is_reviewer_enabled() -> bool:
+    return os.getenv("ENABLE_REVIEWER_AGENT", "true").strip().lower() not in {
+        "0", "false", "no", "off",
+    }
+
+
+def _env_number(name: str, default: float, minimum: float, maximum: float) -> float:
+    try:
+        value = float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+    return value if minimum <= value <= maximum else default
+
+
+def _create_openai_client(api_key: str, timeout: float) -> Any:
+    # Import is deliberately deferred: mock mode and missing-key startup do not need the SDK.
+    from openai import OpenAI
+
+    return OpenAI(api_key=api_key, timeout=timeout, max_retries=0)
+
+
+def _get_client(api_key: str) -> Any:
+    global _client, _client_key
+    with _client_lock:
+        if _client is None or _client_key != api_key:
+            timeout = _env_number("OPENAI_TIMEOUT_SECONDS", 30.0, 1.0, 120.0)
+            _client = _create_openai_client(api_key, timeout)
+            _client_key = api_key
+        return _client
+
+
+def reset_openai_client() -> None:
+    """Test helper; also useful after runtime credential rotation."""
+    global _client, _client_key
+    with _client_lock:
+        _client = None
+        _client_key = None
+
+
+def _safe_payload(payload: Any) -> str:
+    """Serialize bounded input without leaking arbitrary object representations."""
+    max_chars = int(_env_number("OPENAI_MAX_INPUT_CHARS", 24000, 1000, 100000))
+    text = json.dumps(payload, ensure_ascii=False, default=str, separators=(",", ":"))
+    if len(text) <= max_chars:
+        return text
+    return json.dumps(
+        {"truncated": True, "payload_prefix": text[:max_chars]},
+        ensure_ascii=False,
+        separators=(",", ":"),
     )
+
+
+def _fallback(
+    fallback_factory: Callable[[], Dict[str, Any]],
+    task_name: str,
+    model: str,
+    source: str,
+    reason: Optional[str],
+) -> Dict[str, Any]:
+    if reason:
+        logger.warning("AI task fallback task=%s reason=%s", task_name, reason)
+    return {
+        "data": fallback_factory(),
+        "source": source,
+        "model": model,
+        "fallback_reason": reason,
+    }
+
+
+def _response_format(task_name: str) -> Dict[str, Any]:
+    """Use strict Structured Outputs for the two production agents."""
+    if task_name == "strategy":
+        from prompts.strategy_prompt import STRATEGY_JSON_SCHEMA
+        schema = STRATEGY_JSON_SCHEMA
+    elif task_name == "reviewer":
+        from prompts.reviewer_prompt import REVIEWER_JSON_SCHEMA
+        schema = REVIEWER_JSON_SCHEMA
+    else:
+        return {"type": "json_object"}
+    return {
+        "type": "json_schema",
+        "json_schema": {"name": "%s_result" % task_name, "strict": True, "schema": schema},
+    }
+
+
+def run_ai_json_task(
+    system_prompt: str,
+    user_payload: Dict[str, Any],
+    task_name: str,
+    fallback_factory: Callable[[], Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Run one synchronous JSON-only task and always return usable data."""
+    mode = get_ai_mode()
+    model = get_openai_model()
+    if mode == "mock":
+        return _fallback(fallback_factory, task_name, model, "mock", None)
+
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        return _fallback(
+            fallback_factory, task_name, model, "fallback", "missing_api_key"
+        )
+
+    try:
+        client = _get_client(api_key)
+        response = client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": _safe_payload(user_payload)},
+            ],
+            response_format=_response_format(task_name),
+            temperature=0.2,
+            max_tokens=int(
+                _env_number("OPENAI_MAX_OUTPUT_TOKENS", 1800, 200, 8000)
+            ),
+        )
+        content = response.choices[0].message.content
+        parsed = json.loads(content or "")
+        if not isinstance(parsed, dict):
+            raise ValueError("response_not_json_object")
+        logger.info("AI task completed task=%s model=%s", task_name, model)
+        return {
+            "data": parsed,
+            "source": "openai",
+            "model": model,
+            "fallback_reason": None,
+        }
+    except (json.JSONDecodeError, ValueError, TypeError, IndexError, AttributeError):
+        return _fallback(
+            fallback_factory, task_name, model, "fallback", "invalid_json_response"
+        )
+    except Exception as exc:  # SDK/network errors must never fail the analysis pipeline.
+        return _fallback(
+            fallback_factory,
+            task_name,
+            model,
+            "fallback",
+            "openai_%s" % type(exc).__name__.lower(),
+        )
 
 
 class OpenAIService:
+    """Backward-compatible facade for older callers."""
+
     def __init__(self) -> None:
-        self.enabled = get_ai_mode() == "real" and bool(
-            os.getenv("OPENAI_API_KEY", "").strip()
-        )
-        self.model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
         self.mode = get_ai_mode()
+        self.model = get_openai_model()
+        self.enabled = get_ai_status()["state"] == "configured"
 
     def generate_structured_report(self, prompt: str) -> Dict[str, Any]:
-        return {
-            "enabled": self.enabled,
-            "mode": self.mode,
-            "model": self.model,
-            "message": "OpenAI integration is prepared but runs in mock-safe mode by default.",
-            "prompt_preview": prompt[:200],
-        }
-
-
-def _generate_mock_summary(
-    context: Dict[str, Any], ai_mode: str, api_key: str
-) -> str:
-    company_profile = context.get("company_profile", {})
-    recommended_country = context.get("recommended_country", "")
-    required_certifications = context.get("required_certifications", [])
-    country_scores = context.get("country_scores", [])
-    top_country = country_scores[0] if country_scores else {}
-
-    if ai_mode == "real" and not api_key:
-        mode_note = "현재 AI_MODE는 real이지만 API 키가 없어 mock 요약으로 대체되었습니다."
-    else:
-        mode_note = "현재 mock 기반 AI 분석 요약입니다."
-
-    return (
-        "%s %s 기업은 준비도 %s점 수준으로 평가되며, %s이(가) 시장성·성장성·기업 적합도를 "
-        "종합했을 때 가장 유망한 수출 후보로 도출되었습니다. 특히 수출 적합도 %s점과 우선순위 %s를 "
-        "기록했으며, 초기 실행에서는 %s 준비와 핵심 리스크 대응 체계를 먼저 갖추는 전략이 적절합니다."
-        % (
-            mode_note,
-            company_profile.get("company_size", ""),
-            company_profile.get("company_readiness_score", ""),
-            recommended_country,
-            top_country.get("export_suitability_score", ""),
-            top_country.get("priority", ""),
-            ", ".join(required_certifications[:3]) if required_certifications else "주요 인증",
+        return run_ai_json_task(
+            "Return a JSON object for the supplied export-analysis request.",
+            {"prompt": prompt},
+            "structured_report",
+            lambda: {"message": "mock-safe structured report"},
         )
+
+
+def generate_ai_strategy_summary(context: Dict[str, Any]) -> str:
+    """Backward-compatible wrapper; the production pipeline uses one unified task."""
+    from prompts.strategy_prompt import STRATEGY_SYSTEM_PROMPT
+
+    country = str(context.get("recommended_country", "추천 국가"))
+    fallback = lambda: {
+        "executive_summary": "%s 진출 시 입력된 위험·인증 근거를 우선 확인해야 합니다." % country
+    }
+    result = run_ai_json_task(
+        STRATEGY_SYSTEM_PROMPT,
+        context,
+        "legacy_strategy_summary",
+        fallback,
     )
+    value = result["data"].get("executive_summary")
+    return value if isinstance(value, str) and value else fallback()["executive_summary"]
 
 
-def _generate_real_mode_placeholder(context: Dict[str, Any]) -> str:
-    recommended_country = context.get("recommended_country", "")
-    return (
-        "AI real mode is configured. 실제 OpenAI API 호출은 아직 연결되지 않았으며, 현재는 %s "
-        "시장 중심의 요약을 생성할 수 있는 구조만 준비된 상태입니다."
-        % recommended_country
+def generate_ai_roadmap_comment(context: Dict[str, Any]) -> str:
+    """Backward-compatible deterministic helper retained for older imports."""
+    country = str(context.get("recommended_country", "추천 국가"))
+    certifications = context.get("required_certifications", [])
+    certification_text = ", ".join(certifications[:2]) if isinstance(certifications, list) else "핵심 인증"
+    return "%s 진출 전 %s 준비와 핵심 리스크 대응 계획을 문서화하세요." % (
+        country,
+        certification_text or "핵심 인증",
     )

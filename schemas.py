@@ -135,3 +135,6 @@ class AnalyzeExportResponse(BaseModel):
     executive_summary: str
     agent_trace: List[str]
     data_sources: List[DataSourceStatus] = Field(default_factory=list)
+    # Optional additions preserve the established frontend/PDF contract.
+    ai_metadata: Optional[Dict[str, object]] = None
+    review: Optional[Dict[str, object]] = None

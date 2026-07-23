@@ -18,10 +18,11 @@ from agents.company_agent import analyze_company
 from agents.market_agent import recommend_markets
 from agents.regulation_agent import analyze_regulations
 from agents.risk_agent import analyze_risks
+from agents.reviewer_agent import review_strategy
 from agents.strategy_agent import generate_strategy
 from schemas import AnalyzeExportRequest, AnalyzeExportResponse
 from services.adapters import ksure_adapter
-from services.openai_service import get_ai_mode
+from services.openai_service import get_ai_mode, get_ai_status
 from services.public_data_service import get_public_data_mode
 from services.score_engine import calculate_country_scores
 
@@ -53,7 +54,7 @@ def _env_int(name: str, default: int, lo: int = 1, hi: int = 100000) -> int:
 
 
 def _analyze_timeout() -> int:
-    return _env_int("ANALYZE_TIMEOUT_SECONDS", 30, 5, 120)
+    return _env_int("ANALYZE_TIMEOUT_SECONDS", 60, 5, 120)
 
 
 def _max_concurrency() -> int:
@@ -192,6 +193,7 @@ def readiness() -> Dict[str, Any]:
         "backend": "ok",
         "public_data_mode": get_public_data_mode(),
         "ai_mode": get_ai_mode(),
+        "ai": get_ai_status(),
         "ksure": {
             "state": ks["state"],
             "cache_ready": ks["cache_ready"],
@@ -225,6 +227,13 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
         risk_analysis=risk_analysis,
         regulation_analysis=regulation_analysis,
     )
+    strategy = review_strategy(
+        company_profile=company_profile,
+        candidate_countries=scored_countries,
+        risk_analysis=risk_analysis,
+        regulation_analysis=regulation_analysis,
+        strategy_result=strategy,
+    )
     return AnalyzeExportResponse(
         recommended_country=strategy["recommended_country"],
         country_scores=scored_countries,
@@ -235,6 +244,8 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
         executive_summary=strategy["executive_summary"],
         agent_trace=strategy["agent_trace"],
         data_sources=strategy.get("data_sources", []),
+        ai_metadata=strategy.get("notes", {}).get("ai"),
+        review=strategy.get("review"),
     )
 
 

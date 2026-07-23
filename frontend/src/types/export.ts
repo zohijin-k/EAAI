@@ -77,6 +77,20 @@ export interface AnalyzeExportResponse {
   executive_summary: string;
   agent_trace: string[];
   data_sources?: DataSourceStatus[];
+  ai_metadata?: {
+    source: "openai" | "mock" | "fallback";
+    model: string;
+    fallback_reason?: string | null;
+  } | null;
+  review?: {
+    enabled: boolean;
+    verdict: "approved" | "revised" | "skipped";
+    issues: string[];
+    review_summary: string;
+    source: string;
+    model?: string | null;
+    fallback_reason?: string | null;
+  } | null;
 }
 
 export interface BackendHealthResponse {
@@ -90,6 +104,11 @@ export interface ReadinessResponse {
   backend: string;
   public_data_mode: string;
   ai_mode: string;
+  ai: {
+    state: "mock" | "configured" | "unavailable";
+    model: string;
+    reviewer_enabled: boolean;
+  };
   ksure: {
     state: string; // "live" | "cached" | "mock" | "warming" | "unavailable"
     cache_ready: boolean;

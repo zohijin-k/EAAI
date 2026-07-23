@@ -1,13 +1,9 @@
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from prompts.strategy_prompt import build_strategy_prompt
+from prompts.strategy_prompt import STRATEGY_SYSTEM_PROMPT
 from schemas import AnalyzeExportRequest
-from services.openai_service import (
-    generate_ai_roadmap_comment,
-    generate_ai_strategy_summary,
-    get_ai_mode,
-)
+from services.openai_service import get_ai_mode, run_ai_json_task
 from services.public_data_service import get_public_data_mode
 
 
@@ -35,7 +31,7 @@ def generate_strategy(
         risk for risk in risk_analysis if risk["country"] == recommended_country
     )
 
-    strategy = {
+    fallback_strategy = {
         "market_entry": (
             "%s 시장에 현지 수입유통 파트너와 온라인 B2B 소싱 채널을 동시에 활용해 "
             "%s 초기 반응을 검증합니다."
@@ -56,7 +52,7 @@ def generate_strategy(
         ),
     }
 
-    roadmap = [
+    fallback_roadmap = [
         {
             "phase": "Phase 1",
             "action": "수출 준비도 점검",
@@ -89,17 +85,31 @@ def generate_strategy(
         "recommended_country": recommended_country,
         "country_scores": candidate_countries,
         "risk_summary": risk_analysis,
+        "regulation_analysis": regulation_analysis,
         "required_certifications": recommended_regulation["required_certifications"],
-        "roadmap": roadmap,
+        "roadmap": fallback_roadmap,
         "top_risk": recommended_risk["summary"],
+        "data_status": recommended_risk.get("data_status", "mock"),
     }
-    _strategy_prompt = build_strategy_prompt(ai_context)
-    roadmap_comment = generate_ai_roadmap_comment(ai_context)
-    roadmap[-1]["expected_output"] = "%s / %s" % (
-        roadmap[-1]["expected_output"],
-        roadmap_comment,
+    fallback_ai = _build_mock_ai_strategy(
+        company_profile,
+        recommended_country,
+        recommended_score,
+        fallback_strategy,
+        fallback_roadmap,
+        recommended_regulation["required_certifications"],
+        recommended_risk,
     )
-    executive_summary = generate_ai_strategy_summary(ai_context)
+    ai_result = run_ai_json_task(
+        STRATEGY_SYSTEM_PROMPT,
+        ai_context,
+        "strategy",
+        lambda: fallback_ai,
+    )
+    normalized_ai = normalize_ai_strategy(ai_result["data"], fallback_ai)
+    strategy = normalized_ai["market_entry_strategy"]
+    roadmap = normalized_ai["phased_roadmap"]
+    executive_summary = normalized_ai["executive_summary"]
     ai_mode = get_ai_mode()
     public_data_mode = get_public_data_mode()
 
@@ -116,7 +126,7 @@ def generate_strategy(
         "Regulation Agent: 제품군별 필수 인증과 라벨링 요건을 정리했습니다.",
         "Strategy Agent: 추천 국가 기준 시장진입 전략과 5단계 실행 로드맵을 생성했습니다.",
         "Prompt Builder: 전략 요약 생성을 위한 프롬프트 템플릿을 구성했습니다.",
-        _build_ai_trace_message(ai_mode),
+        _build_ai_trace_message(ai_result),
         _build_public_data_trace_message(public_data_mode),
         "KOTRA adapter prepared",
         "EXIM adapter prepared",
@@ -157,16 +167,97 @@ def generate_strategy(
             "regulation_notes": recommended_regulation["regulation_notes"],
             "top_risk": recommended_risk["summary"],
             "ai_mode": ai_mode,
+            "ai": {
+                "source": ai_result["source"],
+                "model": ai_result["model"],
+                "fallback_reason": ai_result["fallback_reason"],
+            },
+            "ai_strategy": normalized_ai,
             "public_data_mode": public_data_mode,
-            "strategy_prompt_preview": _strategy_prompt[:200],
         },
     }
 
 
-def _build_ai_trace_message(ai_mode: str) -> str:
-    if ai_mode == "real":
-        return "AI Service ready for real OpenAI mode"
-    return "AI Service executed in mock mode"
+def _build_mock_ai_strategy(
+    company_profile: Dict[str, object],
+    recommended_country: str,
+    recommended_score: int,
+    strategy: Dict[str, str],
+    roadmap: List[Dict[str, str]],
+    certifications: List[str],
+    risk: Dict[str, object],
+) -> Dict[str, object]:
+    data_status = str(risk.get("data_status", "mock"))
+    summary = (
+        "%s 기업은 준비도 %s점이며, %s이(가) 최종 수출 적합도 %s점으로 가장 유망합니다. "
+        "초기에는 %s 준비와 %s 대응을 우선하고, 현재 위험 근거의 데이터 상태는 %s입니다."
+        % (
+            company_profile.get("company_size", ""),
+            company_profile.get("company_readiness_score", ""),
+            recommended_country,
+            recommended_score,
+            ", ".join(certifications[:2]) if certifications else "핵심 인증",
+            risk.get("summary", "핵심 리스크"),
+            data_status,
+        )
+    )
+    return {
+        "executive_summary": summary,
+        "market_entry_strategy": strategy,
+        "key_risks": [str(risk.get("summary", "핵심 리스크 확인 필요"))],
+        "mitigations": ["계약 전 결제·물류·규제 대응 계획을 문서화합니다."],
+        "certification_actions": certifications,
+        "phased_roadmap": roadmap,
+        "evidence_notes": ["K-SURE/공공데이터 상태: %s" % data_status],
+        "assumptions": ["KOTRA와 EXIM 정보는 현재 mock 데이터 범위입니다."],
+    }
+
+
+def normalize_ai_strategy(data: object, fallback: Dict[str, object]) -> Dict[str, object]:
+    """Validate the model shape and fall back field-by-field to the deterministic result."""
+    if not isinstance(data, dict):
+        return fallback
+    result = dict(fallback)
+    if isinstance(data.get("executive_summary"), str) and data["executive_summary"].strip():
+        result["executive_summary"] = data["executive_summary"].strip()
+
+    raw_strategy = data.get("market_entry_strategy")
+    fallback_section = fallback["market_entry_strategy"]
+    if isinstance(raw_strategy, dict) and isinstance(fallback_section, dict):
+        result["market_entry_strategy"] = {
+            key: raw_strategy.get(key).strip()
+            if isinstance(raw_strategy.get(key), str) and raw_strategy.get(key).strip()
+            else fallback_section[key]
+            for key in ("market_entry", "positioning", "channel_strategy", "pricing_strategy")
+        }
+
+    for key in ("key_risks", "mitigations", "certification_actions", "evidence_notes", "assumptions"):
+        value = data.get(key)
+        if isinstance(value, list) and all(isinstance(item, str) for item in value):
+            result[key] = [item.strip() for item in value if item.strip()][:20]
+
+    raw_roadmap = data.get("phased_roadmap")
+    if isinstance(raw_roadmap, list) and raw_roadmap:
+        clean = []
+        for item in raw_roadmap[:10]:
+            if not isinstance(item, dict):
+                continue
+            if all(isinstance(item.get(k), str) and item[k].strip() for k in ("phase", "action", "expected_output")):
+                clean.append({k: item[k].strip() for k in ("phase", "action", "expected_output")})
+        fallback_roadmap = fallback.get("phased_roadmap", [])
+        if clean and isinstance(fallback_roadmap, list) and len(clean) == len(fallback_roadmap):
+            result["phased_roadmap"] = clean
+    return result
+
+
+def _build_ai_trace_message(ai_result: Dict[str, object]) -> str:
+    source = ai_result.get("source", "fallback")
+    reason = ai_result.get("fallback_reason")
+    if source == "openai":
+        return "AI Service: OpenAI 호출 완료 (%s)" % ai_result.get("model", "")
+    if source == "mock":
+        return "AI Service: Mock 실행"
+    return "AI Service: Fallback 실행 (%s)" % (reason or "unknown")
 
 
 def _build_public_data_trace_message(public_data_mode: str) -> str:
