@@ -78,7 +78,7 @@ export interface AnalyzeExportResponse {
   agent_trace: string[];
   data_sources?: DataSourceStatus[];
   ai_metadata?: {
-    source: "openai" | "mock" | "fallback";
+    source: "openrouter" | "openai" | "mock" | "fallback";
     model: string;
     fallback_reason?: string | null;
   } | null;
@@ -106,6 +106,7 @@ export interface ReadinessResponse {
   ai_mode: string;
   ai: {
     state: "mock" | "configured" | "unavailable";
+    provider: "openrouter";
     model: string;
     reviewer_enabled: boolean;
   };

@@ -104,7 +104,7 @@ def review_strategy(
         review["revised_strategy"] = None
         review["review_summary"] = "Reviewer 호출 실패로 원래 Strategy 결과를 유지했습니다."
     final_ai = original_ai
-    reviewer_succeeded = result["source"] in ("openai", "mock")
+    reviewer_succeeded = result["source"] in ("openrouter", "mock")
     if reviewer_succeeded and review["verdict"] == "revised" and isinstance(review["revised_strategy"], dict):
         final_ai = normalize_ai_strategy(review["revised_strategy"], original_ai)
 
@@ -125,7 +125,7 @@ def review_strategy(
     }
     output["agent_trace"] = list(strategy_result["agent_trace"]) + [
         "Reviewer Agent: %s 검토 실행" % (
-            "OpenAI" if result["source"] == "openai" else "규칙 기반"
+            "OpenRouter" if result["source"] == "openrouter" else "규칙 기반"
         ),
         "Reviewer verdict: %s" % review["verdict"],
     ]

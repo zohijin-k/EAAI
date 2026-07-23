@@ -1,4 +1,4 @@
-"""OpenAI JSON task runner with lazy initialization and safe fallback."""
+"""OpenRouter JSON task runner using the OpenAI SDK."""
 
 import json
 import logging
@@ -6,9 +6,10 @@ import os
 from threading import Lock
 from typing import Any, Callable, Dict, Optional
 
-logger = logging.getLogger("eaai.openai")
+logger = logging.getLogger("eaai.openrouter")
 
-DEFAULT_MODEL = "gpt-4o-mini"
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_MODEL = "openai/gpt-4o-mini"
 _client: Any = None
 _client_key: Optional[str] = None
 _client_lock = Lock()
@@ -29,6 +30,7 @@ def get_ai_status() -> Dict[str, Any]:
     state = "mock" if mode == "mock" else ("configured" if has_key else "unavailable")
     return {
         "state": state,
+        "provider": "openrouter",
         "model": get_openai_model(),
         "reviewer_enabled": is_reviewer_enabled(),
     }
@@ -52,7 +54,12 @@ def _create_openai_client(api_key: str, timeout: float) -> Any:
     # Import is deliberately deferred: mock mode and missing-key startup do not need the SDK.
     from openai import OpenAI
 
-    return OpenAI(api_key=api_key, timeout=timeout, max_retries=0)
+    return OpenAI(
+        api_key=api_key,
+        base_url=OPENROUTER_BASE_URL,
+        timeout=timeout,
+        max_retries=0,
+    )
 
 
 def _get_client(api_key: str) -> Any:
@@ -150,15 +157,17 @@ def run_ai_json_task(
             max_tokens=int(
                 _env_number("OPENAI_MAX_OUTPUT_TOKENS", 1800, 200, 8000)
             ),
+            # OpenRouter should only route to providers that support response_format.
+            extra_body={"provider": {"require_parameters": True}},
         )
-        content = response.choices[0].message.content
+        content = _extract_response_content(response)
         parsed = json.loads(content or "")
         if not isinstance(parsed, dict):
             raise ValueError("response_not_json_object")
-        logger.info("AI task completed task=%s model=%s", task_name, model)
+        logger.info("OpenRouter task completed task=%s model=%s", task_name, model)
         return {
             "data": parsed,
-            "source": "openai",
+            "source": "openrouter",
             "model": model,
             "fallback_reason": None,
         }
@@ -172,8 +181,26 @@ def run_ai_json_task(
             task_name,
             model,
             "fallback",
-            "openai_%s" % type(exc).__name__.lower(),
+            "openrouter_%s" % type(exc).__name__.lower(),
         )
+
+
+def _extract_response_content(response: Any) -> str:
+    """Normalize OpenRouter's OpenAI-compatible message content."""
+    content = response.choices[0].message.content
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and isinstance(block.get("text"), str):
+                parts.append(block["text"])
+            elif isinstance(getattr(block, "text", None), str):
+                parts.append(block.text)
+        return "".join(parts)
+    raise TypeError("unsupported_message_content")
 
 
 class OpenAIService:

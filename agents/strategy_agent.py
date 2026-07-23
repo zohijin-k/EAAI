@@ -253,8 +253,8 @@ def normalize_ai_strategy(data: object, fallback: Dict[str, object]) -> Dict[str
 def _build_ai_trace_message(ai_result: Dict[str, object]) -> str:
     source = ai_result.get("source", "fallback")
     reason = ai_result.get("fallback_reason")
-    if source == "openai":
-        return "AI Service: OpenAI 호출 완료 (%s)" % ai_result.get("model", "")
+    if source == "openrouter":
+        return "AI Service: OpenRouter 호출 완료 (%s)" % ai_result.get("model", "")
     if source == "mock":
         return "AI Service: Mock 실행"
     return "AI Service: Fallback 실행 (%s)" % (reason or "unknown")

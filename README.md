@@ -1,6 +1,6 @@
 # Export Agent AI
 
-산업통상부 공공데이터 활용 공모전용 `Export Agent AI`입니다. K-SURE 실데이터와 선택적 OpenAI Strategy/Reviewer Agent를 사용하며, 외부 서비스 장애 시 안전한 mock fallback을 제공합니다.
+산업통상부 공공데이터 활용 공모전용 `Export Agent AI`입니다. K-SURE 실데이터와 OpenAI SDK 기반 OpenRouter Strategy/Reviewer Agent를 사용하며, 외부 서비스 장애 시 안전한 mock fallback을 제공합니다.
 
 ## STEP 3 완료 내용
 
@@ -70,7 +70,7 @@ uvicorn main:app --reload
 
 ## STEP 6 완료 내용
 
-- `AI_MODE=mock` 기본값으로 OpenAI 연동 준비 구조 추가
+- `AI_MODE=mock` 기본값으로 AI 연동 준비 구조 추가
 - 루트 `.env.example` 추가
 - `openai_service.py`에 mock/real 모드 전환 함수 추가
 - 프롬프트 템플릿을 `prompts/strategy_prompt.py`로 분리
@@ -347,14 +347,15 @@ python scripts/production_smoke_test.py --base-url http://127.0.0.1:8001
 | `KSURE_COLD_TOTAL_TIMEOUT_SECONDS` | 15 | 콜드 조회 예산 |
 | `ENABLE_CACHE_PERSISTENCE` | false | JSON 캐시 영속화 |
 
-## OpenAI Strategy + Reviewer 설정
+## OpenRouter Strategy + Reviewer 설정
 
 루트 `.env.example` 파일:
 
 ```bash
+# OpenRouter API Key (sk-or-v1-...)
 OPENAI_API_KEY=
 AI_MODE=mock
-OPENAI_MODEL=gpt-4o-mini
+OPENAI_MODEL=openai/gpt-4o-mini
 OPENAI_TIMEOUT_SECONDS=30
 OPENAI_MAX_OUTPUT_TOKENS=1800
 ENABLE_REVIEWER_AGENT=true
@@ -364,8 +365,8 @@ KSURE_API_KEY=
 EXIM_API_KEY=
 ```
 
-- `AI_MODE=mock`: OpenAI를 호출하지 않고 결정론적 Strategy와 규칙 기반 Reviewer를 사용합니다.
-- `AI_MODE=real` + `OPENAI_API_KEY`: Strategy와 Reviewer가 동기 OpenAI JSON 호출을 각각 한 번 수행합니다.
+- `AI_MODE=mock`: OpenRouter를 호출하지 않고 결정론적 Strategy와 규칙 기반 Reviewer를 사용합니다.
+- `AI_MODE=real` + `OPENAI_API_KEY`: OpenAI SDK가 `https://openrouter.ai/api/v1`을 통해 Strategy와 Reviewer JSON 호출을 각각 한 번 수행합니다.
 - real 모드에서 키가 없거나 timeout, SDK 예외, JSON 파싱 오류가 발생하면 분석 요청은 실패하지 않고 mock 결과로 fallback합니다. 이유는 로그, `ai_metadata`, `review`에 기록됩니다.
 - `ENABLE_REVIEWER_AGENT=false`이면 Reviewer를 건너뛰고 Strategy 결과를 그대로 사용합니다.
 - API 키는 Git에 커밋하지 말고 Railway Secret으로만 설정합니다.
@@ -419,12 +420,13 @@ npm run dev
 }
 ```
 
-## OpenAI 호출 구조
+## OpenRouter 호출 구조
 
 - `services/openai_service.py`
   - `get_ai_mode()`
   - `get_ai_status()`
   - `run_ai_json_task()`
+  - OpenAI SDK 유지, `base_url=https://openrouter.ai/api/v1`
 - `prompts/strategy_prompt.py`
   - Strategy JSON 계약과 근거 제한
 - `agents/reviewer_agent.py`, `prompts/reviewer_prompt.py`
@@ -435,18 +437,24 @@ npm run dev
 
 ```bash
 AI_MODE=real
-OPENAI_API_KEY=<secret>
-OPENAI_MODEL=gpt-4o-mini
+OPENAI_API_KEY=<OpenRouter secret>
+OPENAI_MODEL=openai/gpt-4o-mini
 OPENAI_TIMEOUT_SECONDS=30
 OPENAI_MAX_OUTPUT_TOKENS=1800
 ANALYZE_TIMEOUT_SECONDS=60
 ENABLE_REVIEWER_AGENT=true
 ```
 
-배포 후 `GET /api/ready`에서 `ai.state=configured`, `ai.model`,
-`ai.reviewer_enabled=true`를 확인하세요. readiness는 비용과 지연을 피하기 위해 OpenAI
-네트워크 호출을 수행하지 않습니다. 실제 분석 후 `ai_metadata.source=openai`와
-`review.source=openai`, Agent Trace의 Reviewer verdict를 확인하면 됩니다.
+기존 Railway에 `AI_MODE=real`이 설정되어 있다면 배포 전환 시에는
+`OPENAI_API_KEY`를 OpenRouter 키로 교체하고 `OPENAI_MODEL`을
+`openai/gpt-4o-mini`로 변경하는 것만으로 동작합니다. 별도의
+`OPENROUTER_API_KEY`나 base URL 환경변수는 필요하지 않습니다.
+
+배포 후 `GET /api/ready`에서 `ai.state=configured`, `ai.provider=openrouter`,
+`ai.model`, `ai.reviewer_enabled=true`를 확인하세요. readiness는 비용과 지연을 피하기
+위해 OpenRouter 네트워크 호출을 수행하지 않습니다. 실제 분석 후
+`ai_metadata.source=openrouter`와 `review.source=openrouter`, Agent Trace의
+Reviewer verdict를 확인하면 됩니다.
 
 ## 공공데이터 어댑터 구조
 

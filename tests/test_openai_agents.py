@@ -1,4 +1,4 @@
-"""OpenAI service, Strategy fallback, Reviewer, and readiness tests without network."""
+"""OpenRouter/OpenAI-SDK, Strategy fallback, Reviewer, and readiness tests."""
 
 from types import SimpleNamespace
 
@@ -34,9 +34,10 @@ def _client(completions):
 
 def test_ai_mode_mock_never_initializes_client(monkeypatch):
     monkeypatch.setenv("AI_MODE", "mock")
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
     monkeypatch.setattr(openai_service, "_get_client", lambda _key: (_ for _ in ()).throw(AssertionError()))
     out = openai_service.run_ai_json_task("system", {"x": 1}, "test", lambda: {"ok": "mock"})
-    assert out == {"data": {"ok": "mock"}, "source": "mock", "model": "gpt-4o-mini", "fallback_reason": None}
+    assert out == {"data": {"ok": "mock"}, "source": "mock", "model": "openai/gpt-4o-mini", "fallback_reason": None}
 
 
 def test_real_without_key_falls_back(monkeypatch):
@@ -47,35 +48,63 @@ def test_real_without_key_falls_back(monkeypatch):
     assert out["fallback_reason"] == "missing_api_key"
 
 
-def test_openai_success_uses_json_mode(monkeypatch):
+def test_openrouter_success_uses_structured_outputs(monkeypatch):
     monkeypatch.setenv("AI_MODE", "real")
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     completions = _FakeCompletions(_fake_response('{"ok":true}'))
     monkeypatch.setattr(openai_service, "_get_client", lambda _key: _client(completions))
     out = openai_service.run_ai_json_task("system", {"x": 1}, "strategy", lambda: {})
     assert out["data"] == {"ok": True}
-    assert out["source"] == "openai"
+    assert out["source"] == "openrouter"
     assert completions.kwargs["response_format"]["type"] == "json_schema"
     assert completions.kwargs["response_format"]["json_schema"]["strict"] is True
     assert completions.kwargs["temperature"] <= 0.3
+    assert completions.kwargs["extra_body"]["provider"]["require_parameters"] is True
 
 
-def test_openai_timeout_falls_back(monkeypatch):
+def test_openai_sdk_client_targets_openrouter(monkeypatch):
+    import openai
+
+    captured = {}
+
+    def fake_openai(**kwargs):
+        captured.update(kwargs)
+        return object()
+
+    monkeypatch.setattr(openai, "OpenAI", fake_openai)
+    openai_service._create_openai_client("test-key", 12.0)
+    assert captured["base_url"] == "https://openrouter.ai/api/v1"
+    assert captured["api_key"] == "test-key"
+    assert captured["timeout"] == 12.0
+
+
+def test_openrouter_list_content_is_normalized(monkeypatch):
+    monkeypatch.setenv("AI_MODE", "real")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    response = _fake_response([{"type": "text", "text": '{"ok":true}'}])
+    completions = _FakeCompletions(response)
+    monkeypatch.setattr(openai_service, "_get_client", lambda _key: _client(completions))
+    out = openai_service.run_ai_json_task("system", {}, "test", lambda: {})
+    assert out["data"] == {"ok": True}
+    assert out["source"] == "openrouter"
+
+
+def test_openrouter_timeout_falls_back(monkeypatch):
     monkeypatch.setenv("AI_MODE", "real")
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     completions = _FakeCompletions(error=TimeoutError("secret details"))
     monkeypatch.setattr(openai_service, "_get_client", lambda _key: _client(completions))
     out = openai_service.run_ai_json_task("system", {}, "test", lambda: {"safe": True})
     assert out["data"] == {"safe": True}
-    assert out["fallback_reason"] == "openai_timeouterror"
+    assert out["fallback_reason"] == "openrouter_timeouterror"
     assert "secret" not in out["fallback_reason"]
 
 
-def test_openai_exception_and_invalid_json_fall_back(monkeypatch):
+def test_openrouter_exception_and_invalid_json_fall_back(monkeypatch):
     monkeypatch.setenv("AI_MODE", "real")
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     for completions, reason in [
-        (_FakeCompletions(error=RuntimeError("boom")), "openai_runtimeerror"),
+        (_FakeCompletions(error=RuntimeError("boom")), "openrouter_runtimeerror"),
         (_FakeCompletions(_fake_response("not-json")), "invalid_json_response"),
     ]:
         monkeypatch.setattr(openai_service, "_get_client", lambda _key, c=completions: _client(c))
@@ -125,7 +154,7 @@ def test_reviewer_revised_applies_revision(monkeypatch):
     revised["executive_summary"] = "검토 후 요약"
     monkeypatch.setattr(reviewer_agent, "run_ai_json_task", lambda *a, **k: {
         "data": {"verdict": "revised", "issues": ["과장 표현"], "revised_strategy": revised, "review_summary": "수정"},
-        "source": "openai", "model": "test", "fallback_reason": None,
+        "source": "openrouter", "model": "test", "fallback_reason": None,
     })
     out = _review(_strategy_result())
     assert out["review"]["verdict"] == "revised"
@@ -136,11 +165,11 @@ def test_reviewer_failure_keeps_original(monkeypatch):
     monkeypatch.setenv("ENABLE_REVIEWER_AGENT", "true")
     monkeypatch.setattr(reviewer_agent, "run_ai_json_task", lambda *a, **k: {
         "data": {"verdict": "approved", "issues": [], "revised_strategy": None, "review_summary": "fallback"},
-        "source": "fallback", "model": "test", "fallback_reason": "openai_timeouterror",
+        "source": "fallback", "model": "test", "fallback_reason": "openrouter_timeouterror",
     })
     out = _review(_strategy_result())
     assert out["executive_summary"] == "원본 요약"
-    assert out["review"]["fallback_reason"] == "openai_timeouterror"
+    assert out["review"]["fallback_reason"] == "openrouter_timeouterror"
 
 
 def test_reviewer_can_be_disabled(monkeypatch):
@@ -161,6 +190,7 @@ def test_ready_ai_states(monkeypatch):
         monkeypatch.setenv("OPENAI_API_KEY", "configured-not-exposed")
         body = client.get("/api/ready").json()
         assert body["ai"]["state"] == "configured"
+        assert body["ai"]["provider"] == "openrouter"
         assert "configured-not-exposed" not in str(body)
 
 
