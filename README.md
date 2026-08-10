@@ -1,5 +1,10 @@
 # Export Agent AI
 
+> 🏆 **제14회 산업통상부 공공데이터 활용 공모전 우수상 (Excellence Award)**
+>
+> 공공데이터를 "정보"에서 "의사결정"으로 바꾸는 AI 수출 의사결정 지원 서비스
+> 🔗 Live: https://eaai-one.vercel.app
+
 산업통상부 공공데이터 활용 공모전용 `Export Agent AI`입니다. K-SURE 실데이터와 OpenAI SDK 기반 OpenRouter Strategy/Reviewer Agent를 사용하며, 외부 서비스 장애 시 안전한 mock fallback을 제공합니다.
 
 ## STEP 3 완료 내용
