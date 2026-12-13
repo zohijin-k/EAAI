@@ -1,4 +1,14 @@
-export function Header() {
+// ksureState: /api/ready 의 ksure.state. 예전에는 상태와 무관하게 'K-SURE LIVE' 를 고정 표시했다.
+export function Header({ ksureState = null }: { ksureState?: string | null }) {
+  const ksureReal = ksureState === "live" || ksureState === "cached";
+  const ksureLabel =
+    ksureState === "live"
+      ? "K-SURE LIVE"
+      : ksureState === "cached"
+      ? "K-SURE CACHED"
+      : ksureState === "warming"
+      ? "K-SURE 준비 중"
+      : "K-SURE DEMO DATA";
   return (
     <header className="relative overflow-hidden bg-hero-gradient">
       {/* Grid overlay */}
@@ -22,7 +32,7 @@ export function Header() {
         </div>
 
         <div className="flex items-center gap-3">
-          <ApiStatusBadge label="K-SURE" connected />
+          <ApiStatusBadge label="K-SURE" connected={ksureReal} />
           <ApiStatusBadge label="KOTRA" connected={false} />
           <ApiStatusBadge label="EXIM" connected={false} />
         </div>
@@ -34,12 +44,12 @@ export function Header() {
         <div className="animate-fade-in">
           <div className="rounded-[28px] border border-white/10 bg-navy-950/58 px-5 py-6 shadow-2xl backdrop-blur-md sm:rounded-[34px] sm:px-8 sm:py-8">
           <div className="mb-7 flex flex-wrap gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200/55 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800 uppercase tracking-[0.24em] shadow-sm">
+            <span className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] shadow-sm ${ksureReal ? "border-emerald-200/55 bg-emerald-50 text-emerald-800" : "border-slate-200/70 bg-slate-50 text-slate-600"}`}>
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping-slow absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                {ksureReal && <span className="animate-ping-slow absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />}
+                <span className={`relative inline-flex h-2 w-2 rounded-full ${ksureReal ? "bg-emerald-500" : "bg-slate-400"}`} />
               </span>
-              K-SURE LIVE
+              {ksureLabel}
             </span>
             <span className="rounded-full border border-slate-200/70 bg-white px-4 py-2 text-xs font-semibold text-navy-950 uppercase tracking-[0.18em] shadow-sm">
               산업통상부 공공데이터 기반

@@ -11,7 +11,7 @@ const META: Record<string, { icon: string; full: string }> = {
 const STATUS: Record<string, { badge: string; dot: string; border: string; text: string }> = {
   live: { badge: "bg-accent-100 text-accent-700 border-accent-200", dot: "bg-accent-400", border: "border-accent-300", text: "Connected · LIVE" },
   cached: { badge: "bg-amber-100 text-amber-700 border-amber-200", dot: "bg-amber-400", border: "border-amber-300", text: "Connected · CACHED" },
-  mock: { badge: "bg-slate-100 text-slate-500 border-slate-200", dot: "bg-slate-300", border: "border-slate-200", text: "Ready" },
+  mock: { badge: "bg-slate-100 text-slate-500 border-slate-200", dot: "bg-slate-300", border: "border-slate-200", text: "Demo data" },
 };
 
 export function PublicDataIntelligence({
@@ -56,7 +56,7 @@ export function PublicDataIntelligence({
                 <span className="text-2xl">{meta.icon}</span>
                 <span className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${cfg.badge}`}>
                   <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot} ${ds !== "mock" ? "animate-ping-slow" : ""}`} />
-                  {isKsure ? cfg.text : "Ready"}
+                  {isKsure ? cfg.text : "Demo data"}
                 </span>
               </div>
               <p className="text-base font-extrabold text-navy-950">{src.name}</p>

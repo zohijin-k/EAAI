@@ -48,6 +48,7 @@ export default function App() {
   const [submittedForm, setSubmittedForm] = useState<AnalyzeExportRequest>(initialForm);
   const [presentation, setPresentation] = useState<boolean>(readPresentationFlag);
   const [ksureWarming, setKsureWarming] = useState<boolean>(false);
+  const [ksureState, setKsureState] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement | null>(null);
   // 오래된 비동기 응답이 최신 결과를 덮어쓰지 못하도록 요청 시퀀스를 추적한다.
   const requestSeq = useRef(0);
@@ -82,6 +83,7 @@ export default function App() {
         if (!mounted) return;
         const warming = ready.ksure.state === "warming";
         setKsureWarming(warming);
+        setKsureState(ready.ksure.state);
         // 준비 중이면 최대 ~2분 동안 주기적으로 재확인, 준비되면 중단
         if (warming && attempts < 30) {
           attempts += 1;
@@ -162,7 +164,7 @@ export default function App() {
       {loading && <LoadingOverlay />}
 
       {/* Hero */}
-      <Header />
+      <Header ksureState={ksureState} />
 
       {/* Presentation mode toggle */}
       <div className="no-print mx-auto flex max-w-[1440px] items-center justify-end px-4 pt-4 sm:px-8">

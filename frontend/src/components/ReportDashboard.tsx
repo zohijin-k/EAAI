@@ -88,9 +88,12 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
       {/* status banners */}
       {ksureDataStatus === "mock" && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500">
-          ℹ️ K-SURE에서 해당 국가 데이터를 제공하지 않아 데모 데이터를 사용했습니다. 추천 결과는 정상적으로 제공됩니다.
+          ℹ️ {mockReasonText(ksureSource?.fallback_reason)} 위험지수는 데모 데이터로 계산했습니다.
         </div>
       )}
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500">
+        ℹ️ 시장규모·성장성·경쟁도·인증 요건은 KOTRA·EXIM 연동 전까지 예시(데모) 값입니다. 실제 공공데이터는 K-SURE 위험지수뿐입니다.
+      </div>
       {ksureDataStatus === "cached" && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-700">
           🛡 K-SURE 최근 성공 데이터(Recent Cache)를 사용해 실제 위험지수를 반영했습니다.
@@ -296,4 +299,24 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
       </AnimatePresence>
     </motion.div>
   );
+}
+
+// 백엔드 data_sources[].fallback_reason -> 사용자 안내 문구
+function mockReasonText(reason?: string | null): string {
+  switch (reason) {
+    case "country_not_mapped":
+    case "country_not_in_dataset":
+      return "K-SURE 데이터셋에 이 국가가 없어";
+    case "public_data_mode_mock":
+      return "서버가 데모 모드(PUBLIC_DATA_MODE=mock)로 실행 중이어서";
+    case "no_api_key":
+      return "K-SURE API 키가 설정되지 않아";
+    case "upstream_cooldown":
+    case "cold_fetch_failed":
+      return "K-SURE API 응답이 불안정해";
+    case "refresh_in_progress":
+      return "K-SURE 데이터를 불러오는 중이어서";
+    default:
+      return "K-SURE 실데이터를 사용할 수 없어";
+  }
 }
