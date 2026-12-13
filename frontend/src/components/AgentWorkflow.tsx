@@ -9,12 +9,12 @@ const STEPS = [
   { id: "regulation", label: "Regulation Agent", icon: "📋", desc: "인증/규제 요구사항 정리" },
   { id: "strategy", label: "Strategy Agent", icon: "🎯", desc: "시장진입 전략 · 로드맵 수립" },
   { id: "summary", label: "AI Summary", icon: "🤖", desc: "Executive Summary 생성" },
-  { id: "ksure", label: "K-SURE API", icon: "🔗", desc: "공공데이터 연동 완료" },
+  { id: "ksure", label: "K-SURE API", icon: "🔗", desc: "공공데이터 위험지수 조회 (결과는 아래 trace 참고)" },
   { id: "reviewer", label: "Reviewer Agent", icon: "🔎", desc: "전략 정합성 · 근거 · 실행 가능성 최종 검토" },
 ];
 
-// Simulated agent durations (ms)
-const SIM_DURATIONS = [820, 1240, 560, 1180, 740, 1340, 980, 420, 760];
+// 예전에는 고정된 가짜 소요시간(SIM_DURATIONS, 총 8,040ms)을 실제 측정값처럼 표시했다.
+// 백엔드가 단계별 시간을 재지 않으므로 시간 표시는 하지 않는다.
 
 const TRACE_PREFIX: Record<string, string[]> = {
   company: ["Company Agent:"],
@@ -111,7 +111,6 @@ export function AgentWorkflow({
           <div className="space-y-3">
             {STEPS.map((step, index) => {
               const traceMsg = traceValue(step.id);
-              const simMs = SIM_DURATIONS[index] ?? 800;
 
               return (
                 <motion.div
@@ -139,9 +138,6 @@ export function AgentWorkflow({
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 sm:flex-shrink-0">
-                        <span className="text-[10px] font-semibold text-slate-400">
-                          {simMs}ms
-                        </span>
                         <span className="rounded-full bg-accent-100 border border-accent-200 px-2.5 py-0.5 text-[10px] font-bold text-accent-600 uppercase">
                           ✓ Done
                         </span>
@@ -212,7 +208,7 @@ export function AgentWorkflow({
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-accent-400" />
             <span className="text-xs font-bold text-accent-700">
-              {STEPS.length} Agents 실행 완료 · 총 {SIM_DURATIONS.reduce((a, b) => a + b, 0).toLocaleString()}ms
+              {STEPS.length} Agents 실행 완료
             </span>
           </div>
           <span className="text-[10px] font-semibold text-accent-600 uppercase tracking-[0.14em]">
