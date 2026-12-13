@@ -21,6 +21,7 @@ from agents.risk_agent import analyze_risks
 from agents.reviewer_agent import review_strategy
 from agents.strategy_agent import generate_strategy
 from schemas import AnalyzeExportRequest, AnalyzeExportResponse
+from services import log_safety
 from services.adapters import ksure_adapter
 from services.openai_service import get_ai_mode, get_ai_status
 from services.public_data_service import get_public_data_mode
@@ -37,6 +38,8 @@ logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
+# LOG_LEVEL=DEBUG 에서도 serviceKey·API 키·프롬프트 원문이 로그에 남지 않게 한다.
+log_safety.install()
 logger = logging.getLogger("eaai.api")
 
 
