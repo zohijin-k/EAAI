@@ -2,6 +2,7 @@ from typing import Dict, List, Optional
 
 from prompts.strategy_prompt import STRATEGY_SYSTEM_PROMPT
 from schemas import AnalyzeExportRequest
+from services.ai_grounding import enforce_grounding
 from services.openai_service import get_ai_mode, run_ai_json_task
 from services.public_data_service import get_public_data_mode
 
@@ -106,6 +107,8 @@ def generate_strategy(
         lambda: fallback_ai,
     )
     normalized_ai = normalize_ai_strategy(ai_result["data"], fallback_ai)
+    # 형식 검증(normalize) 다음에 내용 검증: 입력에 없는 수치·국가가 들어간 필드는 결정적 문장으로 되돌린다.
+    normalized_ai, grounding = enforce_grounding(normalized_ai, fallback_ai, ai_context)
     strategy = normalized_ai["market_entry_strategy"]
     roadmap = normalized_ai["phased_roadmap"]
     executive_summary = normalized_ai["executive_summary"]
@@ -170,6 +173,7 @@ def generate_strategy(
                 "source": ai_result["source"],
                 "model": ai_result["model"],
                 "fallback_reason": ai_result["fallback_reason"],
+                "grounding": grounding,
             },
             "ai_strategy": normalized_ai,
             "public_data_mode": public_data_mode,

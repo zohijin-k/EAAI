@@ -5,6 +5,7 @@ from typing import Any, Dict, List
 
 from agents.strategy_agent import normalize_ai_strategy
 from prompts.reviewer_prompt import REVIEWER_SYSTEM_PROMPT
+from services.ai_grounding import enforce_grounding
 from services.openai_service import is_reviewer_enabled, run_ai_json_task
 
 
@@ -104,9 +105,12 @@ def review_strategy(
         review["revised_strategy"] = None
         review["review_summary"] = "Reviewer 호출 실패로 원래 Strategy 결과를 유지했습니다."
     final_ai = original_ai
+    grounding = None
     reviewer_succeeded = result["source"] in ("openrouter", "mock")
     if reviewer_succeeded and review["verdict"] == "revised" and isinstance(review["revised_strategy"], dict):
         final_ai = normalize_ai_strategy(review["revised_strategy"], original_ai)
+        # Reviewer 가 고친 문장도 같은 근거 검사를 거친다. 위반 필드는 원래 Strategy 값으로 되돌린다.
+        final_ai, grounding = enforce_grounding(final_ai, original_ai, context)
 
     output = dict(strategy_result)
     output["strategy"] = final_ai["market_entry_strategy"]
@@ -122,6 +126,7 @@ def review_strategy(
         "source": result["source"],
         "model": result["model"],
         "fallback_reason": result["fallback_reason"],
+        "grounding": grounding,
     }
     output["agent_trace"] = list(strategy_result["agent_trace"]) + [
         "Reviewer Agent: %s 검토 실행" % (

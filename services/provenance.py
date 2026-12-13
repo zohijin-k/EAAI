@@ -65,6 +65,11 @@ def build_provenance(
     elif review_source == "openrouter" and (review or {}).get("verdict") == "revised":
         ai_fields = ["executive_summary", "strategy", "roadmap"]
 
+    replaced = []
+    for report in ((ai_metadata or {}).get("grounding"), (review or {}).get("grounding")):
+        if isinstance(report, dict):
+            replaced.extend(f for f in report.get("replaced_fields", []) if f not in replaced)
+
     return {
         "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "input_sha256": canonical_sha256(request_payload),
@@ -77,4 +82,6 @@ def build_provenance(
         "example_data_fields": list(EXAMPLE_DATA_FIELDS),
         "deterministic_fields": ["recommended_country", "country_scores", "required_certifications"],
         "ai_generated_fields": ai_fields,
+        # 근거 검사(services/ai_grounding.py)에서 걸려 결정적 문장으로 되돌린 필드
+        "ai_fields_replaced_by_grounding": replaced if ai_fields else [],
     }
