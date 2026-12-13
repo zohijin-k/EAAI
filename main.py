@@ -203,6 +203,8 @@ def readiness() -> Dict[str, Any]:
             "refreshing": ks["refreshing"],
             "last_success_at": ks["last_success_at"],
             "last_error": ks["last_error"],
+            "last_failure_kind": ks["last_failure_kind"],
+            "cooldown_remaining_seconds": ks["cooldown_remaining_seconds"],
         },
         "uptime_seconds": _uptime(),
     }

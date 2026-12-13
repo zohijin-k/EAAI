@@ -64,10 +64,34 @@ _state: Dict[str, Any] = {
     "last_refresh_attempt_at": None,
     "last_refresh_success_at": None,
     "last_refresh_error": None,
+    # 실패 분류(timeout/http_5xx/rate_limited/auth/quota/malformed/...)와 재시도 금지 시각.
+    "last_failure_kind": None,
+    "cooldown_until": 0.0,
 }
 
 # single-flight: 캐시 만료/콜드 시 외부 조회를 한 번만 수행하도록 보호
 _refresh_lock = threading.Lock()
+
+# 한 번의 스캔(=refresh) 동안의 문맥. 스캔은 항상 _refresh_lock 을 쥔 한 스레드에서만
+# 돌기 때문에 thread-local 로 충분하다. _fetch_ksure_page 의 시그니처(api_key, page_number)를
+# 바꾸지 않으려고(테스트 대역과 호환) 마감 시각과 실패 정보를 여기로 주고받는다.
+_scan_ctx = threading.local()
+
+# 재시도해도 결과가 같을 실패: 즉시 스캔을 멈추고 쿨다운에 들어간다.
+NON_RETRYABLE_FAILURES = {"auth", "rate_limited", "quota", "malformed", "http_4xx", "upstream_error"}
+
+# data.go.kr 공통 resultCode 중 '키/권한' 과 '호출 한도' 에 해당하는 값
+_AUTH_RESULT_CODES = {"20", "30", "31", "32", "33"}
+_QUOTA_RESULT_CODES = {"22"}
+
+
+class _PageFailure(Exception):
+    """단일 페이지 조회 실패 분류 (원문 메시지/URL 을 담지 않는다)."""
+
+    def __init__(self, kind: str, retry_after: Optional[int] = None) -> None:
+        super().__init__(kind)
+        self.kind = kind
+        self.retry_after = retry_after
 
 
 # ── 환경변수 설정 (검증 + 안전한 기본값) ─────────────────────────
@@ -94,8 +118,18 @@ def _stale_max_age() -> int:
     return _cfg_int("KSURE_STALE_CACHE_MAX_AGE_SECONDS", _RECENT_SUCCESS_TTL_SECONDS)
 
 
+def _failure_cooldown() -> int:
+    """실패 후 외부 재조회를 멈추는 시간(초). 0 이면 쿨다운을 쓰지 않는다."""
+    return _cfg_int("KSURE_FAILURE_COOLDOWN_SECONDS", 60, minimum=0, maximum=3600)
+
+
 def _iso(timestamp: float) -> str:
-    return datetime.fromtimestamp(timestamp).isoformat(timespec="seconds")
+    # 타임존 오프셋을 붙여(예: +09:00) 서버 위치가 바뀌어도 시각을 오해하지 않게 한다.
+    return datetime.fromtimestamp(timestamp).astimezone().isoformat(timespec="seconds")
+
+
+def _in_cooldown(now: float) -> bool:
+    return now < float(_state.get("cooldown_until") or 0.0)
 
 
 def reset_caches() -> None:
@@ -107,6 +141,8 @@ def reset_caches() -> None:
     _state["last_refresh_attempt_at"] = None
     _state["last_refresh_success_at"] = None
     _state["last_refresh_error"] = None
+    _state["last_failure_kind"] = None
+    _state["cooldown_until"] = 0.0
 
 
 def resolve_industry_target(industry: str = "", product: str = "") -> Optional[Dict[str, str]]:
@@ -140,6 +176,7 @@ def _build_meta(now: float, status: str, fetched_at_ts: Optional[float], is_stal
         "last_refresh_attempt_at": _state["last_refresh_attempt_at"],
         "last_refresh_success_at": _state["last_refresh_success_at"],
         "last_refresh_error": _state["last_refresh_error"],
+        "last_failure_kind": _state["last_failure_kind"],
         "fallback_reason": fallback_reason,
     }
 
@@ -169,15 +206,28 @@ def _scan_pages(start_ts: float, budget: Optional[int] = None) -> List[Dict[str,
     )
     wanted = set(COUNTRY_NAME_MAP.values())
 
+    # 페이지 조회 함수가 재시도·타임아웃을 이 마감 시각 안에서만 쓰도록 문맥을 넘긴다.
+    _scan_ctx.deadline = start_ts + total_timeout
+    _scan_ctx.failure = None
+    _scan_ctx.retry_after = None
+
     all_items: List[Dict[str, Any]] = []
     seen_countries = set()
     for page_number in range(1, max_pages + 1):
         if (time.time() - start_ts) > total_timeout:
             logger.warning("K-SURE scan hit total timeout (%ss) at page %s", total_timeout, page_number)
+            if not all_items and not _scan_ctx.failure:
+                _scan_ctx.failure = "budget_exhausted"
             break
         payload = _fetch_ksure_page(api_key=api_key, page_number=page_number)
         if not payload:
-            continue
+            # 이전 구현은 실패한 페이지를 건너뛰고(continue) 다음 페이지를 계속 호출했다.
+            # 401·429·한도초과처럼 모든 페이지가 똑같이 실패하는 상황에서 요청 1건이
+            # 최대 10페이지 x 3회를 두드리게 되므로, 실패하면 스캔을 멈춘다.
+            if not _scan_ctx.failure:
+                _scan_ctx.failure = "page_failed"
+            logger.warning("K-SURE scan stopped at page %s (%s)", page_number, _scan_ctx.failure)
+            break
         items = _extract_items(payload)
         if not items:
             break
@@ -200,13 +250,17 @@ def _do_live_fetch_core(now: float, budget: Optional[int] = None) -> bool:
     (부분 데이터를 live로 잘못 라벨링하는 것을 방지).
     """
     _state["last_refresh_attempt_at"] = _iso(now)
+    _scan_ctx.failure = None
+    _scan_ctx.retry_after = None
     try:
         items = _scan_pages(now, budget)
     except Exception as exc:  # noqa: BLE001 - 외부 호출 방어
         _state["last_refresh_error"] = "K-SURE 조회 예외 (%s)" % type(exc).__name__
         logger.warning("K-SURE refresh exception: %s", type(exc).__name__)
+        _start_cooldown("exception", None)
         return False
 
+    failure = getattr(_scan_ctx, "failure", None)
     if items and _dataset_has_required(items):
         ts = time.time()
         _dataset_cache["items"] = items
@@ -214,7 +268,13 @@ def _do_live_fetch_core(now: float, budget: Optional[int] = None) -> bool:
         _successful_dataset_cache["items"] = items
         _successful_dataset_cache["fetched_at"] = ts
         _state["last_refresh_success_at"] = _iso(ts)
-        _state["last_refresh_error"] = None
+        # 중간 페이지에서 멈췄더라도 받은 행은 실제 데이터다. 국가별로 행이 없으면
+        # fetch_country_risk 가 {} 를 돌려 그 국가만 mock 으로 표시된다.
+        _state["last_refresh_error"] = (
+            None if not failure else "일부 페이지 조회 실패 (%s) — 받은 행만 사용" % failure
+        )
+        _state["last_failure_kind"] = None
+        _state["cooldown_until"] = 0.0
         _persist_cache(items, ts)
         logger.info("K-SURE refresh success (%s items, required countries present)", len(items))
         return True
@@ -223,11 +283,27 @@ def _do_live_fetch_core(now: float, budget: Optional[int] = None) -> bool:
         # 데이터는 받았지만 필수 국가 누락 -> 이전 캐시 보존, live로 승격하지 않음
         _state["last_refresh_error"] = "부분 응답 (필수 국가 누락 %s items)" % len(items)
         logger.warning("K-SURE refresh incomplete: required countries missing (%s items)", len(items))
+        _start_cooldown(failure or "partial", getattr(_scan_ctx, "retry_after", None))
         return False
 
-    _state["last_refresh_error"] = "K-SURE 조회 실패 (데이터 없음/타임아웃)"
-    logger.warning("K-SURE refresh returned no data")
+    _state["last_refresh_error"] = "K-SURE 조회 실패 (%s)" % (failure or "데이터 없음")
+    logger.warning("K-SURE refresh returned no data (%s)", failure or "empty")
+    _start_cooldown(failure or "empty", getattr(_scan_ctx, "retry_after", None))
     return False
+
+
+def _start_cooldown(kind: str, retry_after: Optional[int]) -> None:
+    """실패 직후 일정 시간 외부 재조회를 막는다 (negative caching / circuit-open).
+
+    쿨다운이 없으면 한 분석 요청 안에서 후보 4개국이 각각 콜드 조회를 다시 시도하고,
+    stale 구간에서는 요청마다 백그라운드 갱신을 새로 띄워 장애 난 API 를 계속 두드린다.
+    429 의 Retry-After 가 더 길면 그 값을 따른다.
+    """
+    _state["last_failure_kind"] = kind
+    cooldown = _failure_cooldown()
+    if retry_after:
+        cooldown = max(cooldown, min(int(retry_after), 3600))
+    _state["cooldown_until"] = time.time() + cooldown if cooldown > 0 else 0.0
 
 
 def _background_budget() -> int:
@@ -276,6 +352,10 @@ def get_dataset() -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     if not api_key:
         return _serve_recent_or_empty(now, "no_api_key")
 
+    # 직전 갱신이 실패했다면 쿨다운 동안 외부 호출 없이 즉시 stale/mock 으로 응답한다.
+    if _in_cooldown(now):
+        return _serve_recent_or_empty(now, "upstream_cooldown")
+
     # stale-while-revalidate: 이전 성공 데이터가 있으면 즉시 반환하고 백그라운드로 갱신
     if _success_valid(now):
         _trigger_background_refresh()
@@ -291,6 +371,8 @@ def get_dataset() -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
                 return _fresh_result(now)
             if _success_valid(now):
                 return _serve_recent_or_empty(now, "stale_cache")
+            if _in_cooldown(now):
+                return _serve_recent_or_empty(now, "upstream_cooldown")
             _do_live_fetch_core(now, budget=_cold_budget())
             now = time.time()
             if _fresh_valid(now):
@@ -366,6 +448,8 @@ def get_cache_status() -> Dict[str, Any]:
         "last_success_at": _state["last_refresh_success_at"],
         "last_refresh_attempt_at": _state["last_refresh_attempt_at"],
         "last_error": _state["last_refresh_error"],
+        "last_failure_kind": _state["last_failure_kind"],
+        "cooldown_remaining_seconds": max(0, int(float(_state["cooldown_until"] or 0.0) - now)),
         "public_data_mode": mode,
     }
 
@@ -556,41 +640,94 @@ def _is_success_response(payload: Dict[str, Any]) -> bool:
     return legacy_result_code in [0, "0", "00"]
 
 
+def _result_code(payload: Dict[str, Any]) -> str:
+    header = payload.get("response", {}).get("header", {}) or payload.get("header", {})
+    return str(header.get("resultCode", "")).strip()
+
+
+def _parse_retry_after(value: Optional[str]) -> Optional[int]:
+    try:
+        return max(0, int(float(value))) if value else None
+    except (TypeError, ValueError):
+        return None  # HTTP-date 형식은 지원하지 않고 기본 쿨다운을 쓴다
+
+
+def _request_page_once(api_key: str, page_number: int, timeout: Tuple[float, float]) -> Dict[str, Any]:
+    """HTTP 1회 시도. 성공 시 payload, 실패 시 분류된 _PageFailure 를 던진다."""
+    try:
+        response = requests.get(
+            KSURE_RISK_INDEX_URL,
+            params={"serviceKey": api_key, "pageNo": page_number, "numOfRows": 100, "_type": "json"},
+            timeout=timeout,
+        )
+    except requests.Timeout:
+        raise _PageFailure("timeout")
+    except requests.RequestException:
+        raise _PageFailure("connection")
+
+    status = response.status_code
+    logger.debug("K-SURE page %s -> HTTP %s (%s)", page_number, status, _redact_url(response.url))
+    if status == 429:
+        raise _PageFailure("rate_limited", _parse_retry_after(response.headers.get("Retry-After")))
+    if status in (401, 403):
+        raise _PageFailure("auth")
+    if status >= 500:
+        raise _PageFailure("http_5xx")
+    if status >= 400:
+        raise _PageFailure("http_4xx")
+    try:
+        payload = response.json()
+    except ValueError:
+        # data.go.kr 은 키 오류 등을 HTTP 200 + XML 본문으로 돌려주기도 한다.
+        logger.warning("K-SURE page %s JSON parse failed (xml=%s)",
+                       page_number, _looks_like_xml(response.text))
+        raise _PageFailure("malformed")
+    if not isinstance(payload, dict):
+        raise _PageFailure("malformed")
+    if not _is_success_response(payload):
+        code = _result_code(payload)
+        if code in _QUOTA_RESULT_CODES:
+            raise _PageFailure("quota")
+        if code in _AUTH_RESULT_CODES:
+            raise _PageFailure("auth")
+        raise _PageFailure("upstream_error")
+    return payload
+
+
 def _fetch_ksure_page(api_key: str, page_number: int) -> Dict[str, Any]:
-    """단일 페이지 조회 — bounded (connect/read) timeout + 제한된 재시도. 비밀키는 로그에 노출하지 않는다."""
+    """단일 페이지 조회 — bounded (connect/read) timeout + 제한된 재시도. 비밀키는 로그에 노출하지 않는다.
+
+    - timeout/연결 오류/5xx 만 재시도한다. 401·429·한도초과·형식 오류는 재시도해도 같으므로 즉시 포기.
+    - 스캔 마감 시각(_scan_ctx.deadline)이 있으면 그 안에서만 시도하고 read timeout 도 남은 시간으로 줄인다.
+    - 실패 시 {} 를 돌려주고 분류를 _scan_ctx.failure / retry_after 에 남긴다.
+    """
     connect_to = _cfg_int("KSURE_CONNECT_TIMEOUT_SECONDS", 5, minimum=1, maximum=60)
     read_to = _cfg_int("KSURE_READ_TIMEOUT_SECONDS", 12, minimum=1, maximum=60)
     max_retries = _cfg_int("KSURE_MAX_RETRIES", 2, minimum=0, maximum=5)
-    request_params = {"pageNo": page_number, "numOfRows": 100, "_type": "json"}
+    deadline = getattr(_scan_ctx, "deadline", None)
 
-    last_exc_type = None
+    kind = "unknown"
     for attempt in range(max_retries + 1):
+        remaining = (deadline - time.time()) if deadline else None
+        if remaining is not None and remaining <= 0.2:
+            kind = "budget_exhausted" if attempt == 0 else kind
+            break
+        read_budget = read_to if remaining is None else max(0.2, min(read_to, remaining))
         try:
-            response = requests.get(
-                KSURE_RISK_INDEX_URL,
-                params={"serviceKey": api_key, **request_params},
-                timeout=(connect_to, read_to),
-            )
-            logger.debug("K-SURE page %s -> HTTP %s (%s)", page_number,
-                         response.status_code, _redact_url(response.url))
-            response.raise_for_status()
-            try:
-                payload = response.json()
-            except ValueError:
-                logger.warning("K-SURE page %s JSON parse failed (xml=%s)",
-                               page_number, _looks_like_xml(response.text))
-                return {}
-        except Exception as exc:  # noqa: BLE001
-            last_exc_type = type(exc).__name__
-            if attempt < max_retries:
-                time.sleep(min(0.5 * (attempt + 1), 2.0))
-                continue
-            logger.warning("K-SURE page %s failed after %s tries (%s)",
-                           page_number, max_retries + 1, last_exc_type)
-            return {}
+            return _request_page_once(api_key, page_number, (connect_to, read_budget))
+        except _PageFailure as failure:
+            kind = failure.kind
+            _scan_ctx.retry_after = failure.retry_after
+            if kind in NON_RETRYABLE_FAILURES:
+                break
+        except Exception as exc:  # noqa: BLE001 - 예상 밖 오류도 키 없이 분류만 남긴다
+            kind = "exception_%s" % type(exc).__name__.lower()
+        if attempt < max_retries:
+            pause = min(0.5 * (attempt + 1), 2.0)
+            if deadline and time.time() + pause >= deadline:
+                break
+            time.sleep(pause)
 
-        if not _is_success_response(payload):
-            logger.warning("K-SURE page %s resultCode indicates failure", page_number)
-            return {}
-        return payload
+    _scan_ctx.failure = kind
+    logger.warning("K-SURE page %s failed (%s)", page_number, kind)
     return {}
