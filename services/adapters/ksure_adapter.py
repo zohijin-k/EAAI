@@ -185,8 +185,32 @@ def _serve_recent_or_empty(now: float, fallback_reason: str) -> Tuple[List[Dict[
     if _success_valid(now):
         logger.info("K-SURE recent-success cache used (stale)")
         items = _successful_dataset_cache["items"]
-        return items, _build_meta(now, "cached", _successful_dataset_cache["fetched_at"], True, "stale_cache")
+        meta = _build_meta(now, "cached", _successful_dataset_cache["fetched_at"], True, "stale_cache")
+        meta["dataset_sha256"] = dataset_fingerprint(items)
+        return items, meta
     return [], _build_meta(now, "mock", None, False, fallback_reason)
+
+
+# id() 만 비교하면 해제된 리스트의 id 가 재사용될 때 엉뚱한 지문을 돌려준다(테스트로 확인).
+# 그래서 리스트 객체 자체를 붙잡아 두고 'is' 로 비교한다. 캐시 리스트는 제자리 수정하지 않는다.
+_fingerprint_memo: Dict[str, Any] = {"obj": None, "sha256": None}
+
+
+def dataset_fingerprint(items: Optional[List[Dict[str, Any]]]) -> Optional[str]:
+    """분석에 쓴 K-SURE 데이터셋의 SHA-256 (키 정렬 JSON 기준).
+
+    같은 지문이면 같은 원천 데이터로 계산했다는 뜻이라, 나중에 결과를 재현·대조할 때 쓴다.
+    캐시된 리스트 객체가 바뀔 때만 다시 계산한다.
+    """
+    if not items:
+        return None
+    if _fingerprint_memo["obj"] is items and _fingerprint_memo["sha256"]:
+        return _fingerprint_memo["sha256"]
+    import hashlib
+    canonical = json.dumps(items, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    _fingerprint_memo["obj"], _fingerprint_memo["sha256"] = items, digest
+    return digest
 
 
 # ── 외부 조회 (bounded timeout + retry) ─────────────────────────
@@ -333,7 +357,9 @@ def _trigger_background_refresh() -> bool:
 
 
 def _fresh_result(now: float) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    return _dataset_cache["items"], _build_meta(now, "live", _dataset_cache["fetched_at"], False, None)
+    meta = _build_meta(now, "live", _dataset_cache["fetched_at"], False, None)
+    meta["dataset_sha256"] = dataset_fingerprint(_dataset_cache["items"])
+    return _dataset_cache["items"], meta
 
 
 def get_dataset() -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -461,13 +487,15 @@ def fetch_country_risk(
     product: str = "",
     max_pages: int = 10,
 ) -> Dict[str, Any]:
+    # 실데이터를 쓰지 못한 경우에도 '왜' 못 썼는지(fallback_reason)를 돌려줘
+    # 응답에서 예시 데이터로 대체된 이유를 국가별로 구분할 수 있게 한다.
     korean_country_name = COUNTRY_NAME_MAP.get(country)
     if not korean_country_name:
-        return {}
+        return {"connected": False, "fallback_reason": "country_not_mapped"}
 
     all_items, meta = get_dataset()
     if not all_items:
-        return {}
+        return {"connected": False, "fallback_reason": meta.get("fallback_reason") or "no_data"}
 
     country_items = [
         item for item in all_items
@@ -475,7 +503,7 @@ def fetch_country_risk(
     ]
     if not country_items:
         logger.info("K-SURE target country not found in dataset: %s", country)
-        return {}
+        return {"connected": False, "fallback_reason": "country_not_in_dataset"}
 
     industry_target = resolve_industry_target(industry, product)
     selected_item, match_type = _select_item_for_industry(country_items, industry_target)
@@ -500,6 +528,7 @@ def fetch_country_risk(
         "cache_ttl_seconds": meta["cache_ttl_seconds"],
         "last_refresh_success_at": meta["last_refresh_success_at"],
         "fallback_reason": meta["fallback_reason"],
+        "dataset_sha256": meta.get("dataset_sha256"),
         "riskIdx": selected_item.get("riskIdx"),
         "ctryCd": selected_item.get("ctryCd"),
         "ctryNm": selected_item.get("ctryNm"),

@@ -1,0 +1,141 @@
+"""실데이터/예시 데이터 구분, 출처·갱신 시점·캐시 상태 추적 검증."""
+
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+import main
+from services.adapters import ksure_adapter as ka
+
+SAMPLE = {
+    "region": "Jeonbuk", "industry": "food", "product": "kimchi",
+    "company_size": "small", "export_experience": "none",
+    "target_country": "United States",
+}
+
+# 베트남·미국만 있는 합성 데이터 (일본·UAE 없음, 독일은 애초에 매핑 대상이 아님)
+FAKE_ITEMS = [
+    {"ctryNm": "베트남", "biztypNm": "식료품 제조업", "biztypCd": "10", "riskIdx": "RI2"},
+    {"ctryNm": "미국", "biztypNm": "식료품 제조업", "biztypCd": "10", "riskIdx": "RI3"},
+]
+TZ_ISO = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$")
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch):
+    monkeypatch.setenv("ENABLE_STARTUP_WARMUP", "false")
+    monkeypatch.setenv("AI_MODE", "mock")
+    ka.reset_caches()
+    main._rate_state.clear()
+    yield
+    ka.reset_caches()
+
+
+def _analyze():
+    with TestClient(main.app) as client:
+        r = client.post("/api/analyze-export", json=SAMPLE)
+    assert r.status_code == 200
+    return r.json()
+
+
+def _by_name(body, name):
+    return next(s for s in body["data_sources"] if s["name"].startswith(name))
+
+
+def test_mock_mode_is_labelled_as_example_everywhere(monkeypatch):
+    monkeypatch.setenv("PUBLIC_DATA_MODE", "mock")
+    body = _analyze()
+    ksure = _by_name(body, "K-SURE")
+    assert ksure["mode"] == "mock" and ksure["data_status"] == "mock"
+    assert ksure["fallback_reason"] == "public_data_mode_mock"
+    # 예전에는 예시 데이터에도 '지금 시각'이 last_updated 로 들어갔다
+    assert ksure["last_updated"] is None and ksure["fetched_at"] is None
+    for name in ("KOTRA", "EXIM"):
+        src = _by_name(body, name)
+        assert src["mode"] == "mock" and src["fallback_reason"] == "adapter_not_implemented"
+        assert src["last_updated"] is None
+
+    prov = body["provenance"]
+    assert prov["public_data_mode"] == "mock"
+    assert prov["ksure_dataset_sha256"] is None
+    assert prov["ai_generated_fields"] == []
+    assert "country_scores[].market_size" in prov["example_data_fields"]
+    assert TZ_ISO.match(prov["generated_at"])
+    for row in prov["country_risk_sources"]:
+        assert row["risk_data_status"] == "mock"
+        assert row["fallback_reason"] == "public_data_mode_mock"
+        assert row["risk_index"] is None
+    for score in body["country_scores"]:
+        assert score["data_source"] == "mock"
+        assert "데모 위험등급" in score["score_reason"]
+
+
+def test_real_mode_labels_each_country_separately(monkeypatch):
+    monkeypatch.setenv("PUBLIC_DATA_MODE", "real")
+    monkeypatch.setenv("KSURE_API_KEY", "dummy")
+    monkeypatch.setattr(ka, "_fetch_ksure_page", lambda api_key, page_number: {
+        "response": {"header": {"resultCode": "00"}, "body": {"items": {"item": FAKE_ITEMS}}}
+    } if page_number == 1 else {})
+    body = _analyze()
+    prov = body["provenance"]
+    rows = {r["country"]: r for r in prov["country_risk_sources"]}
+
+    for country, row in rows.items():
+        if country in ("Vietnam", "United States"):
+            assert row["risk_data_status"] == "live"
+            assert row["risk_index"] in ("RI2", "RI3")
+            assert TZ_ISO.match(row["fetched_at"])
+            assert row["fallback_reason"] is None
+        elif country == "Germany":
+            assert row["risk_data_status"] == "mock"
+            assert row["fallback_reason"] == "country_not_mapped"
+        else:  # Japan / UAE: 매핑은 되지만 데이터셋에 없음
+            assert row["risk_data_status"] == "mock"
+            assert row["fallback_reason"] == "country_not_in_dataset"
+
+    # 점수표의 data_source 도 국가별 상태와 일치해야 한다 (예시 데이터를 K-SURE 로 표시하지 않음)
+    for score in body["country_scores"]:
+        expected = "K-SURE" if rows[score["country"]]["risk_data_status"] in ("live", "cached") else "mock"
+        assert score["data_source"] == expected
+
+    assert prov["ksure_dataset_sha256"] == ka.dataset_fingerprint(FAKE_ITEMS)
+    ksure = _by_name(body, "K-SURE")
+    if ksure["data_status"] == "live":
+        assert ksure["last_updated"] == ksure["fetched_at"]
+
+
+def test_real_mode_without_key_says_why(monkeypatch):
+    monkeypatch.setenv("PUBLIC_DATA_MODE", "real")
+    monkeypatch.delenv("KSURE_API_KEY", raising=False)
+    body = _analyze()
+    assert {r["fallback_reason"] for r in body["provenance"]["country_risk_sources"]} <= {
+        "no_api_key", "country_not_mapped"}
+    assert _by_name(body, "K-SURE")["data_status"] == "mock"
+
+
+def test_input_hash_tracks_input(monkeypatch):
+    monkeypatch.setenv("PUBLIC_DATA_MODE", "mock")
+    with TestClient(main.app) as client:
+        a = client.post("/api/analyze-export", json=SAMPLE).json()["provenance"]["input_sha256"]
+        b = client.post("/api/analyze-export", json=dict(SAMPLE)).json()["provenance"]["input_sha256"]
+        c = client.post("/api/analyze-export", json=dict(SAMPLE, product="ramen")).json()["provenance"]["input_sha256"]
+    assert a == b != c
+
+
+def test_dataset_fingerprint_is_order_and_content_sensitive():
+    assert ka.dataset_fingerprint(FAKE_ITEMS) == ka.dataset_fingerprint([dict(i) for i in FAKE_ITEMS])
+    changed = [dict(FAKE_ITEMS[0], riskIdx="RI5"), FAKE_ITEMS[1]]
+    assert ka.dataset_fingerprint(changed) != ka.dataset_fingerprint(FAKE_ITEMS)
+    assert ka.dataset_fingerprint([]) is None
+
+
+def test_unmapped_country_reason(monkeypatch):
+    from services import public_data_service
+    monkeypatch.setenv("PUBLIC_DATA_MODE", "real")
+    monkeypatch.setenv("KSURE_API_KEY", "dummy")
+    monkeypatch.setattr(ka, "_fetch_ksure_page", lambda api_key, page_number: (_ for _ in ()).throw(
+        AssertionError("매핑되지 않은 국가는 외부 조회를 하지 않아야 한다")))
+    risk = public_data_service.get_country_risk_data("Germany", industry="food", product="kimchi")
+    assert risk["data_status"] == "mock" and risk["ksure_api_connected"] is False
+    assert risk["fallback_reason"] == "country_not_mapped"

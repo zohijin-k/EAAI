@@ -24,6 +24,7 @@ from schemas import AnalyzeExportRequest, AnalyzeExportResponse
 from services import log_safety
 from services.adapters import ksure_adapter
 from services.openai_service import get_ai_mode, get_ai_status
+from services.provenance import build_provenance
 from services.public_data_service import get_public_data_mode
 from services.score_engine import calculate_country_scores
 
@@ -239,6 +240,15 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
         regulation_analysis=regulation_analysis,
         strategy_result=strategy,
     )
+    ai_metadata = strategy.get("notes", {}).get("ai")
+    provenance = build_provenance(
+        request_payload=payload.model_dump(),
+        risk_analysis=risk_analysis,
+        public_data_mode=get_public_data_mode(),
+        ai_mode=get_ai_mode(),
+        ai_metadata=ai_metadata,
+        review=strategy.get("review"),
+    )
     return AnalyzeExportResponse(
         recommended_country=strategy["recommended_country"],
         country_scores=scored_countries,
@@ -249,8 +259,9 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
         executive_summary=strategy["executive_summary"],
         agent_trace=strategy["agent_trace"],
         data_sources=strategy.get("data_sources", []),
-        ai_metadata=strategy.get("notes", {}).get("ai"),
+        ai_metadata=ai_metadata,
         review=strategy.get("review"),
+        provenance=provenance,
     )
 
 

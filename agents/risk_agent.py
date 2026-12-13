@@ -56,6 +56,7 @@ def analyze_risks(
                 "last_refresh_success_at": risk.get("last_refresh_success_at"),
                 "fallback_reason": risk.get("fallback_reason"),
                 "dataset_name": risk.get("dataset_name"),
+                "dataset_sha256": risk.get("dataset_sha256"),
             }
         )
 

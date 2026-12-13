@@ -93,12 +93,21 @@ def get_country_risk_data(
             if normalized_risk.get("ksure_api_connected"):
                 return normalized_risk
 
+        fallback_reason = (risk_data or {}).get("fallback_reason") or "ksure_no_data"
+    else:
+        fallback_reason = "public_data_mode_mock"
+
     mock_risk = _get_mock_single_country_risk_data(country)
     mock_risk["ksure_api_connected"] = False
     mock_risk["ksure_api_message"] = "K-SURE Risk Index fallback to mock data"
     mock_risk["data_status"] = "mock"
+    mock_risk["source_state"] = "mock"
+    mock_risk["is_stale"] = False
     mock_risk["fetched_at"] = None
     mock_risk["cache_age_seconds"] = None
+    # 예시(데모) 위험 데이터로 대체된 이유: public_data_mode_mock / country_not_mapped /
+    # country_not_in_dataset / no_api_key / cold_fetch_failed / upstream_cooldown ...
+    mock_risk["fallback_reason"] = fallback_reason
     return mock_risk
 
 
@@ -537,6 +546,7 @@ def _normalize_risk_data_from_real_sources(
             "last_refresh_success_at": risk_data.get("last_refresh_success_at"),
             "fallback_reason": risk_data.get("fallback_reason"),
             "dataset_name": risk_data.get("dataset_name"),
+            "dataset_sha256": risk_data.get("dataset_sha256"),
         }
 
     return {

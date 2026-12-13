@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Dict, List, Optional
 
 from prompts.strategy_prompt import STRATEGY_SYSTEM_PROMPT
@@ -306,7 +305,9 @@ def _build_data_sources(
     last_refresh_success_at: Optional[str] = None,
     fallback_reason: Optional[str] = None,
 ) -> List[Dict[str, object]]:
-    now_iso = datetime.now().isoformat(timespec="seconds")
+    # last_updated 는 예전에는 '응답을 만든 시각'(now)이 들어가 예시 데이터도 방금 갱신된 것처럼
+    # 보였다. 이제 실데이터면 원천 조회 시각, 예시 데이터면 None 이다. 응답 생성 시각은
+    # provenance.generated_at 에 따로 둔다.
     is_real = data_status in ("live", "cached")
     ksure_dataset = dataset_name or "한국무역보험공사_국가별 업종별 위험지수"
     return [
@@ -315,7 +316,7 @@ def _build_data_sources(
             "status": "connected" if is_real else "fallback",
             "mode": "real" if is_real else "mock",
             "description": "한국무역보험공사 국가별 업종별 위험지수 (RI1~RI5)",
-            "last_updated": now_iso,
+            "last_updated": fetched_at if is_real else None,
             "industry_matched": matched_industry,
             "risk_grade": risk_grade,
             "data_status": data_status,
@@ -333,25 +334,31 @@ def _build_data_sources(
             "status": "fallback",
             "mode": "mock",
             "description": "대한무역투자진흥공사 수입규제·해외인증 정보 API",
-            "last_updated": now_iso,
+            "last_updated": None,
             "industry_matched": None,
             "risk_grade": None,
             "data_status": "mock",
             "fetched_at": None,
             "cache_age_seconds": None,
             "dataset_name": "대한무역투자진흥공사_수입규제·해외인증",
+            "source_state": "mock",
+            # kotra_adapter.py 의 함수는 모두 빈 값을 돌려주는 자리표시자다.
+            "fallback_reason": "adapter_not_implemented",
         },
         {
             "name": "EXIM",
             "status": "fallback",
             "mode": "mock",
             "description": "한국수출입은행 해외경제 국가위험도 API",
-            "last_updated": now_iso,
+            "last_updated": None,
             "industry_matched": None,
             "risk_grade": None,
             "data_status": "mock",
             "fetched_at": None,
             "cache_age_seconds": None,
             "dataset_name": "한국수출입은행_국가위험도",
+            "source_state": "mock",
+            # exim_adapter.py 의 fetch_exchange_rate 는 빈 값을 돌려주는 자리표시자다.
+            "fallback_reason": "adapter_not_implemented",
         },
     ]

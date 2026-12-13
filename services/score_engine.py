@@ -1,5 +1,8 @@
 from typing import Dict, List, Optional, Tuple
 
+# 산식(가중치·변환표·반올림 규칙)을 바꾸면 올린다. 응답 provenance 에 실려
+# '어느 버전의 산식으로 계산한 점수인지'를 남긴다.
+SCORE_ENGINE_VERSION = "1"
 
 # K-SURE 위험등급(riskIdx) -> risk_score 변환표.
 # RI1(안전) -> 100 ... RI5(위험) -> 20.
