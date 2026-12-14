@@ -1,6 +1,8 @@
 const A4_W = 210; // mm
 const A4_H = 297; // mm
 const MARGIN = 12; // mm
+// jsPDF 이미지 압축 단계. 무손실이며 단계가 높을수록 작아지고 느려진다.
+const IMAGE_COMPRESSION = "FAST" as const;
 
 /**
  * 전용 PDF 레이아웃(root 내부의 [data-pdf-cover] + [data-pdf-section])을
@@ -28,7 +30,9 @@ export async function generateExecutivePdf(
       windowHeight: el.scrollHeight,
     });
 
-  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  // 이미지 스트림을 Flate(무손실)로 압축한다. 압축하지 않으면 2배 해상도 캡처가 원시 RGB 로 들어가
+  // 5쪽 보고서가 약 36MB 가 된다. 화질은 그대로다(PNG 픽셀 그대로, 손실 압축 아님).
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   const contentW = A4_W - MARGIN * 2;
 
   const cover = root.querySelector<HTMLElement>("[data-pdf-cover]");
@@ -40,7 +44,7 @@ export async function generateExecutivePdf(
   if (cover) {
     const canvas = await rasterize(cover);
     const imgH = (canvas.height * A4_W) / canvas.width;
-    pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, A4_W, Math.min(imgH, A4_H));
+    pdf.addImage(canvas.toDataURL("image/png"), "PNG", 0, 0, A4_W, Math.min(imgH, A4_H), undefined, IMAGE_COMPRESSION);
     pageStarted = true;
   }
 
@@ -70,7 +74,7 @@ export async function generateExecutivePdf(
     }
 
     const x = MARGIN + (contentW - drawW) / 2;
-    pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, cursorY, drawW, drawH);
+    pdf.addImage(canvas.toDataURL("image/png"), "PNG", x, cursorY, drawW, drawH, undefined, IMAGE_COMPRESSION);
     cursorY += drawH + 6;
   }
 

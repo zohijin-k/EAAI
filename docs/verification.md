@@ -521,7 +521,7 @@ README 정정 PR #1(`portfolio/readme-review`, `9311e12`)을 merge 커밋으로 
 | 프런트↔백엔드 연결 | 브라우저에서 `Connected`, health·ready·analyze 모두 200(CORS 통과), 콘솔 오류 0건 |
 | 기업 정보 → 분석 결과 | "데모 분석 시작"(김치·전북·소기업) 클릭부터 결과까지 약 1.5초. 추천 United Arab Emirates 76점, United States 74, Vietnam 70 |
 | 국가별 위험도 | 4개국 모두 `live`. 업종 일치 방식: 김치는 4개국 `code`, 섬유·UAE 는 `representative`("업종 미일치 · 국가 대표 위험지수") |
-| PDF 다운로드 | 데스크톱·모바일 모두 `%PDF-` 파일 저장(약 36.7MB) |
+| PDF 다운로드 | 데스크톱·모바일 모두 `%PDF-` 파일 저장(당시 약 36.7MB, 11-5 에서 0.8MB 로 줄임) |
 | 모바일(390px)·데스크톱(1440px) | 가로 넘침 0px. 점수 원·지표 숫자는 올라가는 애니메이션 뒤 본문 값(76·73·81)과 일치 |
 | 출처 표시 | "K-SURE LIVE"·"K-SURE 실데이터", "AI MOCK · 템플릿", "AI 문장: 결정적 템플릿(AI_MODE=mock, LLM 미호출)", "KOTRA·EXIM 미연동" |
 | 대체 데이터 | 재시작 직후(가동 1초, 웜업 중) 분석 요청은 4개국 모두 `mock`, 사유 `refresh_in_progress` 로 응답. 웜업이 끝난 뒤에는 다시 `live` |
@@ -537,3 +537,11 @@ README 정정 PR #1(`portfolio/readme-review`, `9311e12`)을 merge 커밋으로 
 - data.go.kr 에서 이 API 키의 일일 호출 한도. 계정에서 확인하지 않았다.
 - 유료 LLM 모드(운영에서 끔).
 - 실제 휴대폰 기기와 Safari. 모바일은 Chromium 390px 에뮬레이션이다.
+
+### 11-5. PDF 용량 (2026-12-15) [실측, 로컬 mock]
+
+- 원인: `frontend/src/pdf/generatePdf.ts` 가 html2canvas 2배 해상도 캡처를 jsPDF 에 넣을 때 압축하지 않아, 이미지 7개가 원시 RGB(예: 1520×2148×3 = 9.79MB)로 들어갔다.
+- 수정: `new jsPDF({ compress: true })` 와 `addImage(..., "FAST")` 로 이미지 스트림을 Flate(무손실) 압축한다. 해상도·레이아웃은 그대로다.
+- 결과(같은 데모 입력, headless Chromium): 36.27MB → **0.79MB**, 생성 시간 1.8초 → 2.1초. `SLOW` 단계는 0.67MB 였지만 3.2초라 쓰지 않았다.
+- 화질: 수정 전후 PDF 5쪽을 `pdftoppm -r 100` 으로 렌더링해 비교한 결과 모든 쪽이 바이트 단위로 같다.
+
