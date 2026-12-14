@@ -31,10 +31,11 @@ export function Header({ ksureState = null }: { ksureState?: string | null }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* KOTRA·EXIM 어댑터는 빈 값을 돌려주는 자리표시자라 '미연동'으로 적는다. 예전에는 이름만 있어 연결된 것처럼 읽혔다. */}
           <ApiStatusBadge label="K-SURE" connected={ksureReal} />
-          <ApiStatusBadge label="KOTRA" connected={false} />
-          <ApiStatusBadge label="EXIM" connected={false} />
+          <ApiStatusBadge label="KOTRA 미연동" connected={false} />
+          <ApiStatusBadge label="EXIM 미연동" connected={false} />
         </div>
       </div>
 
@@ -82,14 +83,15 @@ export function Header({ ksureState = null }: { ksureState?: string | null }) {
 
           <div className="mt-10 flex flex-wrap items-center gap-3 sm:gap-4">
             <span className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-300">
-              Connected with
+              {/* 예전 문구 'Connected with' 는 미연동인 KOTRA·EXIM 까지 연결된 것처럼 보이게 했다. */}
+              Data sources
             </span>
             <div className="flex flex-wrap gap-2">
               {[
                 // K-SURE 는 실제 상태(/api/ready)를 따른다. 예전에는 항상 활성으로 표시했다.
                 { label: "K-SURE", active: ksureReal },
-                { label: "KOTRA", active: false },
-                { label: "EXIM", active: false },
+                { label: "KOTRA 미연동", active: false },
+                { label: "EXIM 미연동", active: false },
                 { label: "Public Data", active: ksureReal },
               ].map(({ label, active }) => (
                 <span
@@ -245,7 +247,7 @@ function ApiStatusBadge({ label, connected }: { label: string; connected: boolea
           connected ? "bg-accent-400" : "bg-slate-500",
         ].join(" ")}
       />
-      <span className="text-[11px] font-semibold text-slate-300 uppercase tracking-[0.15em]">
+      <span className="whitespace-nowrap text-[11px] font-semibold text-slate-300 uppercase tracking-[0.15em]">
         {label}
       </span>
     </div>

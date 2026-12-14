@@ -130,8 +130,9 @@ def generate_strategy(
         "Prompt Builder: 전략 요약 생성을 위한 프롬프트 템플릿을 구성했습니다.",
         _build_ai_trace_message(ai_result),
         _build_public_data_trace_message(public_data_mode),
-        "KOTRA adapter prepared",
-        "EXIM adapter prepared",
+        # 예전 문구 'adapter prepared' 는 연결 준비가 끝난 것처럼 읽혔다. 두 어댑터는 빈 값을 돌려주는 자리표시자다.
+        "KOTRA adapter not connected (placeholder): market and certification data are examples",
+        "EXIM adapter not connected (placeholder): exchange-rate data are examples",
     ]
     agent_trace.extend(
         _build_ksure_trace_messages(data_status, matched_industry, risk_grade)
@@ -337,7 +338,7 @@ def _build_data_sources(
             "name": "KOTRA",
             "status": "fallback",
             "mode": "mock",
-            "description": "대한무역투자진흥공사 수입규제·해외인증 정보 API",
+            "description": "대한무역투자진흥공사 수입규제·해외인증 정보 API (미연동 · 예시 데이터 사용)",
             "last_updated": None,
             "industry_matched": None,
             "risk_grade": None,
@@ -353,7 +354,7 @@ def _build_data_sources(
             "name": "EXIM",
             "status": "fallback",
             "mode": "mock",
-            "description": "한국수출입은행 해외경제 국가위험도 API",
+            "description": "한국수출입은행 해외경제 국가위험도 API (미연동 · 예시 데이터 사용)",
             "last_updated": None,
             "industry_matched": None,
             "risk_grade": None,

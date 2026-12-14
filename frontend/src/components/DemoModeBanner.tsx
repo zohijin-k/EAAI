@@ -11,7 +11,7 @@ export function DemoModeBanner() {
               Mock + Real Adapter 기반 발표용 데모 모드
             </p>
             <p className="text-[11px] text-accent-600 mt-0.5">
-              K-SURE 실데이터 연동 · KOTRA / EXIM 확장 구조 준비 완료
+              K-SURE 실데이터 연동 지원 · KOTRA / EXIM 미연동(예시 데이터)
             </p>
           </div>
         </div>
@@ -20,7 +20,7 @@ export function DemoModeBanner() {
             K-SURE Ready
           </span>
           <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-            KOTRA Expandable
+            KOTRA · EXIM 미연동
           </span>
         </div>
       </div>

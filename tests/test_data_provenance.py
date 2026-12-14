@@ -139,3 +139,17 @@ def test_unmapped_country_reason(monkeypatch):
     risk = public_data_service.get_country_risk_data("Germany", industry="food", product="kimchi")
     assert risk["data_status"] == "mock" and risk["ksure_api_connected"] is False
     assert risk["fallback_reason"] == "country_not_mapped"
+
+
+def test_kotra_exim_are_described_as_not_connected(monkeypatch):
+    # KOTRA·EXIM 어댑터는 자리표시자다. 응답 문구가 '준비됨·연결됨'처럼 읽히면 안 된다.
+    monkeypatch.setenv("PUBLIC_DATA_MODE", "mock")
+    body = _analyze()
+    for name in ("KOTRA", "EXIM"):
+        src = _by_name(body, name)
+        assert src["status"] == "fallback"
+        assert "미연동" in src["description"]
+    kotra_exim_trace = [t for t in body["agent_trace"] if t.startswith(("KOTRA", "EXIM"))]
+    assert len(kotra_exim_trace) == 2
+    for line in kotra_exim_trace:
+        assert "not connected" in line and "prepared" not in line

@@ -185,6 +185,8 @@ export function PdfReportDocument({
             <KV k="Dataset" v={ksureSource?.dataset_name ?? "한국무역보험공사_국가별 업종별 위험지수"} />
             <KV k="Fetched Time" v={ksureSource?.fetched_at ? ksureSource.fetched_at.replace("T", " ") : "—"} />
             <KV k="Overall Risk" v={recRisk?.overall_risk ?? "—"} />
+            {/* PDF 만 받은 사람도 실데이터와 예시 데이터의 범위를 알 수 있게 한다. */}
+            <KV k="Market · Certification" v="예시(데모) 값 · KOTRA·EXIM 미연동" />
           </tbody>
         </table>
       </Section>

@@ -122,12 +122,13 @@ export function EmptyState({ ksureState = null }: { ksureState?: string | null }
 
       {/* Data sources */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-5 py-5 sm:px-8">
-        <p className="text-xs font-semibold text-slate-400">Connected Public Data</p>
+        <p className="text-xs font-semibold text-slate-400">Public Data Sources</p>
         <div className="flex flex-wrap gap-2 sm:gap-3">
           {[
             { label: "K-SURE", connected: ksureReal },
-            { label: "KOTRA", connected: false },
-            { label: "EXIM", connected: false },
+            // KOTRA·EXIM 은 어댑터가 자리표시자라 연결된 적이 없다.
+            { label: "KOTRA 미연동", connected: false },
+            { label: "EXIM 미연동", connected: false },
           ].map(({ label, connected }) => (
             <span
               key={label}

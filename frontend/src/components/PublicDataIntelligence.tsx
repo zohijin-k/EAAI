@@ -56,7 +56,8 @@ export function PublicDataIntelligence({
                 <span className="text-2xl">{meta.icon}</span>
                 <span className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${cfg.badge}`}>
                   <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot} ${ds !== "mock" ? "animate-ping-slow" : ""}`} />
-                  {isKsure ? cfg.text : "Demo data"}
+                  {/* KOTRA·EXIM 은 어댑터가 자리표시자다: 연결된 적이 없고 예시 값만 쓴다. */}
+                  {isKsure ? cfg.text : "미연동 · Demo data"}
                 </span>
               </div>
               <p className="text-base font-extrabold text-navy-950">{src.name}</p>
