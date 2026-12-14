@@ -2,7 +2,6 @@ import { ksureDataLabel } from "../utils/sourceLabels";
 
 // ksureState·aiMode: /api/ready 값. 예전 배지는 상태와 무관하게 "K-SURE 키 필요" 로 고정돼 실데이터일 때도 그렇게 보였다.
 export function DemoModeBanner({ ksureState = null, aiMode = null }: { ksureState?: string | null; aiMode?: string | null }) {
-  const ksureReal = ksureState === "live" || ksureState === "cached";
   return (
     <div className="rounded-[22px] border border-accent-200 bg-accent-50 px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -21,7 +20,7 @@ export function DemoModeBanner({ ksureState = null, aiMode = null }: { ksureStat
         </div>
         <div className="flex max-w-full flex-wrap gap-2">
           <span className="rounded-full border border-accent-300 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-accent-600">
-            {ksureState === null ? "K-SURE 상태 확인 중" : ksureReal ? ksureDataLabel(ksureState) : "K-SURE 예시 데이터"}
+            {ksureState === null ? "K-SURE 상태 확인 중" : ksureDataLabel(ksureState)}
           </span>
           <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
             {aiMode === "real" ? "AI LLM 설정됨" : "AI mock 템플릿"}
