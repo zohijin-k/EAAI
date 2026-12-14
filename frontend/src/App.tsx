@@ -122,6 +122,14 @@ export default function App() {
       // 더 새로운 요청이 시작됐다면 이 응답은 폐기한다.
       if (seq !== requestSeq.current) return;
       setReport(result);
+      // 깨어난 직후에는 분석이 웜업 완료를 기다려 실데이터로 오는데, 상단 상태는 4초 주기 폴링이라 늦게 바뀐다.
+      // 결과가 온 시점에 한 번 다시 읽어 결과와 상단 표시가 엇갈리지 않게 한다.
+      checkReadiness()
+        .then((ready) => {
+          setKsureState(ready.ksure.state);
+          setKsureWarming(ready.ksure.state === "warming");
+        })
+        .catch(() => {});
     } catch (submitError) {
       if (seq !== requestSeq.current) return;
       setError(
