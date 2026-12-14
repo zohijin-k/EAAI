@@ -81,6 +81,8 @@ _state: Dict[str, Any] = {
     "cooldown_until": 0.0,
     # 마지막 갱신 시도의 건수 검증 결과(값이 아니라 건수·판정만)
     "last_scan": None,
+    # 진행 중(또는 마지막) 갱신이 락을 잡은 시각(epoch). 콜드 대기 상한을 갱신 단위로 계산한다.
+    "refresh_started_ts": 0.0,
 }
 
 # single-flight: 캐시 만료/콜드 시 외부 조회를 한 번만 수행하도록 보호
@@ -160,6 +162,7 @@ def reset_caches() -> None:
     _state["last_refresh_error"] = None
     _state["last_failure_kind"] = None
     _state["cooldown_until"] = 0.0
+    _state["refresh_started_ts"] = 0.0
 
 
 def resolve_industry_target(industry: str = "", product: str = "") -> Optional[Dict[str, str]]:
@@ -380,6 +383,7 @@ def _do_live_fetch_core(now: float, budget: Optional[int] = None) -> bool:
     부분 응답·중간 실패·총건수 변경은 live 로 인정하지 않고 기존 정상 캐시를 그대로 둔다.
     """
     _state["last_refresh_attempt_at"] = _iso(now)
+    _state["refresh_started_ts"] = time.time()
     _scan_ctx.failure = None
     _scan_ctx.retry_after = None
     try:
@@ -459,11 +463,20 @@ def _cold_budget() -> int:
     return _cfg_int("KSURE_COLD_TOTAL_TIMEOUT_SECONDS", 15, minimum=3, maximum=60)
 
 
+def _cold_wait() -> int:
+    # 콜드(캐시 전무)인데 다른 갱신(예: 기동 웜업)이 진행 중일 때 그 갱신을 기다리는 최대 시간.
+    # 무료 플랜처럼 잠들었다 깨는 배포에서는 웜업(실측 약 5초) 도중 첫 분석이 들어온다.
+    # 기다리지 않으면 첫 분석이 예시 데이터로 나간다. 0 이면 예전처럼 기다리지 않는다.
+    return _cfg_int("KSURE_COLD_WAIT_SECONDS", 10, minimum=0, maximum=30)
+
+
 def _trigger_background_refresh() -> bool:
     """single-flight 백그라운드 갱신. 이미 갱신 중이면 아무것도 하지 않는다."""
     if not _refresh_lock.acquire(blocking=False):
         logger.info("K-SURE refresh already in progress (single-flight)")
         return False
+    # 스레드가 뜨기 전에 기록해 둬야, 그 사이 들어온 콜드 요청이 대기 상한을 바르게 계산한다.
+    _state["refresh_started_ts"] = time.time()
 
     def worker() -> None:
         try:
@@ -506,10 +519,20 @@ def get_dataset() -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
         _trigger_background_refresh()
         return _serve_recent_or_empty(now, "stale_while_revalidate")
 
-    # 콜드(캐시 전무): single-flight. 리더 요청만 bounded 동기 조회를 수행하고,
-    # 이미 갱신(예: 기동 웜업)이 진행 중이면 기다리지 않고 즉시 mock 폴백한다.
-    # -> 심사위원 요청이 웜업 완료를 30~60초 대기하는 상황을 방지.
-    if _refresh_lock.acquire(blocking=False):
+    # 콜드(캐시 전무): single-flight. 리더 요청만 bounded 동기 조회를 수행한다.
+    # 이미 갱신(예: 기동 웜업)이 진행 중이면 그 갱신을 최대 _cold_wait() 초 기다린 뒤 결과를 쓰고,
+    # 그 안에 끝나지 않으면 mock 으로 폴백한다(대기 상한이 있어 30~60초 블로킹은 없다).
+    acquired = _refresh_lock.acquire(blocking=False)
+    waited = False
+    if not acquired:
+        # 대기 상한은 요청마다가 아니라 진행 중인 갱신이 시작된 시각부터 잰다. 한 분석이 4개국을
+        # 차례로 물어도, 동시에 여러 요청이 와도 갱신 시작 후 _cold_wait() 초가 지나면 모두 즉시 폴백한다.
+        started = _state["refresh_started_ts"] or time.time()
+        remaining = started + _cold_wait() - time.time()
+        if remaining > 0:
+            acquired = _refresh_lock.acquire(timeout=remaining)
+            waited = True
+    if acquired:
         try:
             now = time.time()
             if _fresh_valid(now):
@@ -518,6 +541,9 @@ def get_dataset() -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
                 return _serve_recent_or_empty(now, "stale_cache")
             if _in_cooldown(now):
                 return _serve_recent_or_empty(now, "upstream_cooldown")
+            if waited:
+                # 방금 끝난 갱신이 데이터를 못 채웠다. 같은 요청에서 외부 조회를 한 번 더 하지 않는다.
+                return _serve_recent_or_empty(now, "cold_fetch_failed")
             _do_live_fetch_core(now, budget=_cold_budget())
             now = time.time()
             if _fresh_valid(now):
@@ -525,7 +551,7 @@ def get_dataset() -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
             return _serve_recent_or_empty(now, "cold_fetch_failed")
         finally:
             _refresh_lock.release()
-    # 다른 갱신 진행 중 -> 대기 없이 즉시 폴백 (있으면 stale, 없으면 mock)
+    # 다른 갱신이 대기 상한 안에 끝나지 않음 -> 폴백 (있으면 stale, 없으면 mock)
     return _serve_recent_or_empty(time.time(), "refresh_in_progress")
 
 

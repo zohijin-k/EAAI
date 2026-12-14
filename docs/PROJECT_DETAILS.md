@@ -16,7 +16,7 @@ LLM(OpenRouter)이 작성합니다. 개인 프로젝트로 기획·설계·개�
 | 고도화 이후 실제 K-SURE API 확인 | **함 (2026-12-15, 세 차례 실제 호출 모두 6회)** [실제 API]. 마지막 확인에서 전체 1,994행을 2회 호출로 모두 받았고(`totalCount` 와 일치), 매핑 4개국을 모두 찾았습니다. 4개국 × 5개 업종 20칸 중 19칸이 업종명 또는 KSIC 업종 코드로 맞았고, UAE 섬유(13)는 실제 데이터에 행이 없어 "업종 미일치 · 국가 대표 위험지수"로 표시합니다. 부분 응답·조회 실패가 받은 캐시를 덮어쓰지 않는 것도 실제 데이터로 확인했습니다. 자세한 내용은 [docs/verification.md 10절](verification.md#10-실제-k-sure-api-확인-2026-12-15-실제-api) |
 | 실제 LLM(유료) 호출 검증 | **하지 않음** [미검증]. 기본값은 `AI_MODE=mock`(결정적 템플릿)이고, 화면에 "AI MOCK · 템플릿"·"LLM 미호출"로 표시합니다 |
 | KOTRA·한국수출입은행(EXIM) | **미연동.** 어댑터는 빈 값을 돌려주는 자리표시자이고, 시장·인증·환율 값은 코드 안의 예시 데이터입니다 |
-| 운영 웹 데모 | **공개** ([eaai-one.vercel.app](https://eaai-one.vercel.app/), 2026-12-15 운영 확인) [실측]. Vercel 프런트 + Railway 무료 플랜 백엔드, `PUBLIC_DATA_MODE=real`·`AI_MODE=mock`(LLM 키 미설정). 무료 플랜이라 유휴 시 잠들고, 깨어날 때마다 K-SURE 를 2회 호출해 다시 받습니다. 그 몇 초 동안의 분석은 예시 데이터로 표시됩니다. [docs/verification.md 11절](verification.md#11-운영-배포-확인-2026-12-15-실측) |
+| 운영 웹 데모 | **공개** ([eaai-one.vercel.app](https://eaai-one.vercel.app/), 2026-12-15 운영 확인) [실측]. Vercel 프런트 + Railway 무료 플랜 백엔드, `PUBLIC_DATA_MODE=real`·`AI_MODE=mock`(LLM 키 미설정). 무료 플랜이라 유휴 시 잠들고, 깨어날 때마다 K-SURE 를 2회 호출해 다시 받습니다. 그 몇 초 동안 들어온 분석은 받아 오기가 끝날 때까지(최대 10초) 기다렸다가 실데이터로 응답합니다(11-6). [docs/verification.md 11절](verification.md#11-운영-배포-확인-2026-12-15-실측) |
 
 KOTRA·EXIM 을 실시간 연동한 서비스로 소개하지 않습니다. 실제 데이터를 쓰려면 발급받은 키와 이용 목적에 맞는 활용 신청이 필요합니다.
 
