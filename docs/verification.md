@@ -282,3 +282,17 @@ python scripts/verify_ksure_key.py --yes --json ksure_check.json
 - 2회차에서 받은 행 수가 전체 건수보다 적으면 포털이 한 번에 줄 수 있는 행 수에 상한이 있다는 뜻이다. 이때 운영 코드의
   "100행 × 최대 10페이지" 범위 밖에 매핑 국가가 있는지 함께 판단해야 한다.
 - 실키로 앱을 띄울 때는 `.env` 에 `PUBLIC_DATA_MODE=real` 도 넣는다(스크립트는 이 값을 스스로 real 로 고정하지만 앱은 `.env` 를 따른다).
+
+## 9. 병합 전 최종 확인 (2026-12-15) [실측]
+
+README 정정 PR #1(`portfolio/readme-review`, `9311e12`)을 merge 커밋으로 이 브랜치에 합친 뒤 다시 확인했다. 실제 K-SURE·유료 LLM 호출은 0회다.
+
+| 확인 | 결과 |
+|---|---|
+| `python -m pytest -q` (키 환경변수 제거, 외부 네트워크 호출 없음) | 102 passed, 1 warning (기존 starlette/anyio DeprecationWarning), 16.1초 |
+| `cd frontend && npm run build` (`tsc -b && vite build`) | 성공, 1.64초 |
+| `python scripts/verify_ksure_key.py --dry-run` | `key_present: false`(키 미설정), 계획 호출 최대 2회, 합성 행으로 돌린 오프라인 파이프라인 정상, `upstream_calls_made: 0` |
+| 분석 결과 화면 캡처 (`docs/screenshots/analysis-result-*.png`) | 로컬 uvicorn(`AI_MODE=mock`, `PUBLIC_DATA_MODE=mock`, 웜업 끔) + `vite preview`, Playwright Chromium 1440×900·390×844. 분석 응답 200, 추천 Vietnam 75점, K-SURE `mock`. 캡처 중 브라우저의 외부 요청 0건 |
+| 375×812 분석 전 배너 | "K-SURE 키 필요"·"KOTRA · EXIM 미연동" 배지가 한 줄에 들어가고 가로 넘침 0px (4단계의 [미검증] 항목 해소) |
+
+실제 K-SURE 확인은 저장소 소유자가 8-2 절차로 `.env` 에 키를 넣은 뒤, 별도 승인을 거쳐 `--yes`(최대 2회)로 실행한다.
