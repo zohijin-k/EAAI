@@ -185,3 +185,52 @@ def test_mid_scan_failure_is_not_served_as_live(monkeypatch):
     assert "기존 캐시 유지" in status["last_error"]
     ka.reset_caches()
 
+
+
+# ── 콜드 대기: 잠들었다 깬 서버의 웜업 도중 첫 분석 (2026-12-15 운영에서 관찰) ──
+
+def _wait_refresh_done(timeout=15.0):
+    assert ka._refresh_lock.acquire(timeout=timeout), "백그라운드 갱신이 끝나지 않음"
+    ka._refresh_lock.release()
+
+
+def test_cold_request_waits_for_inflight_warmup(upstream, monkeypatch):
+    """웜업 갱신이 진행 중이면 첫 요청이 그 결과를 기다려 실데이터(live)로 응답한다. 외부 호출은 웜업 1회뿐."""
+    monkeypatch.delenv("KSURE_COLD_WAIT_SECONDS", raising=False)
+    upstream.set(latency_ms=800)
+    assert ka._trigger_background_refresh()
+    t0 = time.time()
+    try:
+        items, meta = ka.get_dataset()
+        elapsed = time.time() - t0
+    finally:
+        _wait_refresh_done()
+    assert meta["status"] == "live" and items
+    assert 0.3 < elapsed < 5
+    assert upstream.calls == 1
+
+
+def test_cold_wait_is_bounded_per_refresh_not_per_call(upstream, monkeypatch):
+    """대기 상한은 갱신 시작 시각 기준이다. 분석 1건이 4개국을 차례로 물어도 전체 대기는 상한 하나뿐이다."""
+    monkeypatch.setenv("KSURE_COLD_WAIT_SECONDS", "1")
+    upstream.set(latency_ms=3000)
+    assert ka._trigger_background_refresh()
+    t0 = time.time()
+    metas = [ka.get_dataset()[1] for _ in range(4)]
+    elapsed = time.time() - t0
+    assert all(m["status"] == "mock" and m["fallback_reason"] == "refresh_in_progress" for m in metas)
+    assert elapsed < 2.0
+    _wait_refresh_done()
+    assert ka.get_dataset()[1]["status"] == "live"
+    assert upstream.calls == 1
+
+
+def test_cold_wait_zero_keeps_immediate_fallback(upstream, monkeypatch):
+    monkeypatch.setenv("KSURE_COLD_WAIT_SECONDS", "0")
+    upstream.set(latency_ms=1000)
+    assert ka._trigger_background_refresh()
+    t0 = time.time()
+    meta = ka.get_dataset()[1]
+    assert time.time() - t0 < 0.5
+    assert meta["status"] == "mock" and meta["fallback_reason"] == "refresh_in_progress"
+    _wait_refresh_done()
