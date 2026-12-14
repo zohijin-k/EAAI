@@ -197,7 +197,14 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
         />
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {report.risk_summary.map((r, i) => (
-            <RiskSummaryCard key={r.country} item={r} index={i} />
+            <RiskSummaryCard
+              key={r.country}
+              item={r}
+              index={i}
+              riskDataStatus={
+                report.provenance?.country_risk_sources?.find((s) => s.country === r.country)?.risk_data_status ?? null
+              }
+            />
           ))}
         </div>
       </motion.section>

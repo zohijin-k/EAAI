@@ -86,10 +86,11 @@ export function Header({ ksureState = null }: { ksureState?: string | null }) {
             </span>
             <div className="flex flex-wrap gap-2">
               {[
-                { label: "K-SURE", active: true },
+                // K-SURE 는 실제 상태(/api/ready)를 따른다. 예전에는 항상 활성으로 표시했다.
+                { label: "K-SURE", active: ksureReal },
                 { label: "KOTRA", active: false },
                 { label: "EXIM", active: false },
-                { label: "Public Data", active: true },
+                { label: "Public Data", active: ksureReal },
               ].map(({ label, active }) => (
                 <span
                   key={label}
@@ -111,6 +112,10 @@ export function Header({ ksureState = null }: { ksureState?: string | null }) {
         {/* Right: World map + floating cards */}
         <div className="relative h-[300px] sm:h-[360px] lg:h-[420px]">
           <HeroMapPanel />
+          {/* 떠 있는 국가 카드의 점수는 장식용 고정값이라 분석 결과로 오해하지 않게 표시한다. */}
+          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-navy-950/60 px-3 py-1 text-[10px] font-semibold tracking-[0.12em] text-slate-300">
+            예시 화면 · 실제 분석 결과 아님
+          </span>
         </div>
       </div>
 

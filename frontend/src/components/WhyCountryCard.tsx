@@ -37,7 +37,7 @@ export function WhyCountrySection({ country }: { country: CountryScore }) {
     {
       icon: "🛡",
       title: "Risk Level",
-      description: `K-SURE 위험등급 ${country.risk_index ?? "—"} — 위험점수 ${country.risk_score ?? "—"}로 결제·국가 리스크를 반영했습니다.`,
+      description: `${country.data_source === "K-SURE" ? "K-SURE" : "데모"} 위험등급 ${country.risk_index ?? "—"} — 위험점수 ${country.risk_score ?? "—"}로 결제·국가 리스크를 반영했습니다.`,
       score: country.risk_score ?? 0,
       tone: TONES.amber,
     },

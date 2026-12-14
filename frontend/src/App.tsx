@@ -252,7 +252,7 @@ export default function App() {
                 presentation={presentation}
               />
             ) : (
-              <EmptyState />
+              <EmptyState ksureState={ksureState} />
             )}
           </div>
         </div>

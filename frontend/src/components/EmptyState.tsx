@@ -11,7 +11,9 @@ const WORKFLOW_PREVIEW = [
   { icon: "🔗", label: "K-SURE API" },
 ];
 
-export function EmptyState() {
+// ksureState: /api/ready 의 ksure.state. 예전에는 K-SURE 를 항상 연결됨으로 표시했다.
+export function EmptyState({ ksureState = null }: { ksureState?: string | null }) {
+  const ksureReal = ksureState === "live" || ksureState === "cached";
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
@@ -123,7 +125,7 @@ export function EmptyState() {
         <p className="text-xs font-semibold text-slate-400">Connected Public Data</p>
         <div className="flex flex-wrap gap-2 sm:gap-3">
           {[
-            { label: "K-SURE", connected: true },
+            { label: "K-SURE", connected: ksureReal },
             { label: "KOTRA", connected: false },
             { label: "EXIM", connected: false },
           ].map(({ label, connected }) => (
