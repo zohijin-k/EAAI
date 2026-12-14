@@ -136,11 +136,19 @@ export function PdfReportDocument({
       {/* ═════════ RECOMMENDATION ═════════ */}
       <Section title={`Why ${rec.country}?`} no="02">
         <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>
-          <Reason n={1} title="Market Opportunity" body={`시장 규모 지표 ${rec.market_size}점 — 수요 기반과 유통 잠재력이 확인됩니다.`} />
-          <Reason n={2} title="Growth Potential" body={`성장성 ${rec.growth_potential}점 — 수요 확대 여력이 높아 선점 효과가 큽니다.`} />
-          <Reason n={3} title="Risk Level" body={`K-SURE 위험등급 ${rec.risk_index ?? "—"} (위험점수 ${rec.risk_score ?? "—"}) — 국가·결제 리스크를 반영했습니다.`} />
+          <Reason n={1} title="Market Opportunity" body={`시장 규모 지표 ${rec.market_size}점(예시 데이터) — 수요 기반과 유통 잠재력을 나타내는 지표입니다.`} />
+          <Reason n={2} title="Growth Potential" body={`성장성 ${rec.growth_potential}점(예시 데이터) — 수요 확대 여력을 나타내는 지표입니다.`} />
+          <Reason n={3} title="Risk Level" body={`${rec.data_source === "K-SURE" ? "K-SURE" : "데모"} 위험등급 ${rec.risk_index ?? "—"} (위험점수 ${rec.risk_score ?? "—"}) — 국가·결제 리스크를 반영했습니다.`} />
           <Reason n={4} title="Strategic Fit" body={`수출 적합도 ${rec.export_fit}점 — 기업 규모·경험과 진입 난이도가 부합합니다.`} />
-          <Reason n={5} title="Data-Backed Decision" body={`${STATUS_LABEL[ksureStatus] ?? "MOCK"} 상태의 K-SURE 공공데이터가 최종 점수에 실제 반영되었습니다.`} />
+          <Reason
+            n={5}
+            title="Data-Backed Decision"
+            body={
+              ksureStatus === "live" || ksureStatus === "cached"
+                ? `${STATUS_LABEL[ksureStatus]} 상태의 K-SURE 공공데이터가 최종 점수에 실제 반영되었습니다.`
+                : "K-SURE 실데이터를 쓰지 못해 위험 점수는 데모(예시) 위험등급으로 계산했습니다."
+            }
+          />
         </ol>
       </Section>
 
@@ -177,6 +185,8 @@ export function PdfReportDocument({
             <KV k="Dataset" v={ksureSource?.dataset_name ?? "한국무역보험공사_국가별 업종별 위험지수"} />
             <KV k="Fetched Time" v={ksureSource?.fetched_at ? ksureSource.fetched_at.replace("T", " ") : "—"} />
             <KV k="Overall Risk" v={recRisk?.overall_risk ?? "—"} />
+            {/* PDF 만 받은 사람도 실데이터와 예시 데이터의 범위를 알 수 있게 한다. */}
+            <KV k="Market · Certification" v="예시(데모) 값 · KOTRA·EXIM 미연동" />
           </tbody>
         </table>
       </Section>

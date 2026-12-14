@@ -159,7 +159,8 @@ def real_key(monkeypatch):
 
 
 def _ok_page(*_a, **_k):
-    return {"response": {"header": {"resultCode": "00"}, "body": {"items": {"item": FAKE_ITEMS}}}}
+    return {"response": {"header": {"resultCode": "00"},
+                         "body": {"items": {"item": FAKE_ITEMS}, "totalCount": len(FAKE_ITEMS)}}}
 
 
 def test_stale_immediate_return_and_bg_refresh(real_key, monkeypatch):
@@ -212,14 +213,16 @@ def test_bounded_scan_timeout(real_key, monkeypatch):
     monkeypatch.setenv("KSURE_MAX_PAGES", "20")
     def slow_full_page(api_key, page_number):
         time.sleep(1.0)
-        # 항상 100개 반환 -> 조기종료 없이 계속 스캔하려 하지만 total timeout 으로 중단
+        # 서버가 한 요청에 100행만 주는 2,000행 데이터 -> 20페이지로 나눠 받으려 하지만 total timeout 으로 중단
         return {"response": {"header": {"resultCode": "00"},
-                             "body": {"items": {"item": [{"ctryNm": "x", "riskIdx": "RI3"}] * 100}}}}
+                             "body": {"items": {"item": [{"ctryNm": "x", "riskIdx": "RI3"}] * 100},
+                                      "totalCount": 2000}}}
     monkeypatch.setattr(ka, "_fetch_ksure_page", slow_full_page)
     t = time.time()
-    ka._scan_pages(time.time())
+    scan = ka._scan_pages(time.time())
     elapsed = time.time() - t
     assert elapsed < 8  # total timeout(3s) 근처에서 중단, 무한 스캔 아님
+    assert scan["complete"] is False and scan["incomplete_reason"] == "budget_exhausted"
 
 
 def test_warmup_skips_without_key(monkeypatch):

@@ -1,4 +1,14 @@
-export function Header() {
+// ksureState: /api/ready 의 ksure.state. 예전에는 상태와 무관하게 'K-SURE LIVE' 를 고정 표시했다.
+export function Header({ ksureState = null }: { ksureState?: string | null }) {
+  const ksureReal = ksureState === "live" || ksureState === "cached";
+  const ksureLabel =
+    ksureState === "live"
+      ? "K-SURE LIVE"
+      : ksureState === "cached"
+      ? "K-SURE CACHED"
+      : ksureState === "warming"
+      ? "K-SURE 준비 중"
+      : "K-SURE DEMO DATA";
   return (
     <header className="relative overflow-hidden bg-hero-gradient">
       {/* Grid overlay */}
@@ -21,10 +31,11 @@ export function Header() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <ApiStatusBadge label="K-SURE" connected />
-          <ApiStatusBadge label="KOTRA" connected={false} />
-          <ApiStatusBadge label="EXIM" connected={false} />
+        <div className="flex flex-wrap items-center gap-3">
+          {/* KOTRA·EXIM 어댑터는 빈 값을 돌려주는 자리표시자라 '미연동'으로 적는다. 예전에는 이름만 있어 연결된 것처럼 읽혔다. */}
+          <ApiStatusBadge label="K-SURE" connected={ksureReal} />
+          <ApiStatusBadge label="KOTRA 미연동" connected={false} />
+          <ApiStatusBadge label="EXIM 미연동" connected={false} />
         </div>
       </div>
 
@@ -34,12 +45,12 @@ export function Header() {
         <div className="animate-fade-in">
           <div className="rounded-[28px] border border-white/10 bg-navy-950/58 px-5 py-6 shadow-2xl backdrop-blur-md sm:rounded-[34px] sm:px-8 sm:py-8">
           <div className="mb-7 flex flex-wrap gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200/55 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800 uppercase tracking-[0.24em] shadow-sm">
+            <span className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] shadow-sm ${ksureReal ? "border-emerald-200/55 bg-emerald-50 text-emerald-800" : "border-slate-200/70 bg-slate-50 text-slate-600"}`}>
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping-slow absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                {ksureReal && <span className="animate-ping-slow absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />}
+                <span className={`relative inline-flex h-2 w-2 rounded-full ${ksureReal ? "bg-emerald-500" : "bg-slate-400"}`} />
               </span>
-              K-SURE LIVE
+              {ksureLabel}
             </span>
             <span className="rounded-full border border-slate-200/70 bg-white px-4 py-2 text-xs font-semibold text-navy-950 uppercase tracking-[0.18em] shadow-sm">
               산업통상부 공공데이터 기반
@@ -72,14 +83,16 @@ export function Header() {
 
           <div className="mt-10 flex flex-wrap items-center gap-3 sm:gap-4">
             <span className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-300">
-              Connected with
+              {/* 예전 문구 'Connected with' 는 미연동인 KOTRA·EXIM 까지 연결된 것처럼 보이게 했다. */}
+              Data sources
             </span>
             <div className="flex flex-wrap gap-2">
               {[
-                { label: "K-SURE", active: true },
-                { label: "KOTRA", active: false },
-                { label: "EXIM", active: false },
-                { label: "Public Data", active: true },
+                // K-SURE 는 실제 상태(/api/ready)를 따른다. 예전에는 항상 활성으로 표시했다.
+                { label: "K-SURE", active: ksureReal },
+                { label: "KOTRA 미연동", active: false },
+                { label: "EXIM 미연동", active: false },
+                { label: "Public Data", active: ksureReal },
               ].map(({ label, active }) => (
                 <span
                   key={label}
@@ -101,6 +114,10 @@ export function Header() {
         {/* Right: World map + floating cards */}
         <div className="relative h-[300px] sm:h-[360px] lg:h-[420px]">
           <HeroMapPanel />
+          {/* 떠 있는 국가 카드의 점수는 장식용 고정값이라 분석 결과로 오해하지 않게 표시한다. */}
+          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-navy-950/60 px-3 py-1 text-[10px] font-semibold tracking-[0.12em] text-slate-300">
+            예시 화면 · 실제 분석 결과 아님
+          </span>
         </div>
       </div>
 
@@ -230,7 +247,7 @@ function ApiStatusBadge({ label, connected }: { label: string; connected: boolea
           connected ? "bg-accent-400" : "bg-slate-500",
         ].join(" ")}
       />
-      <span className="text-[11px] font-semibold text-slate-300 uppercase tracking-[0.15em]">
+      <span className="whitespace-nowrap text-[11px] font-semibold text-slate-300 uppercase tracking-[0.15em]">
         {label}
       </span>
     </div>

@@ -1,0 +1,99 @@
+{
+ "label": "[합성] 모의 K-SURE 페이지당 150ms 지연, TestClient, 같은 입력 20회 연속. 실제 K-SURE 응답시간 아님.",
+ "command": "python scripts/bench_cache.py --requests 20 --latency-ms 150 [--repo-root <원래 커밋>] --json <파일>",
+ "env_override": {
+  "KSURE_COLD_TOTAL_TIMEOUT_SECONDS": 30,
+  "ANALYZE_TIMEOUT_SECONDS": 120
+ },
+ "note": "측정 전 워밍업 요청 1회(집계 제외). no_cache 는 매 요청 전 캐시를 비움. 1단계 1회 실행, load average 기록 없음",
+ "runs": {
+  "before": {
+   "code": "f583a2f",
+   "started": "2026-12-13 23:30 KST",
+   "python": "3.11.18",
+   "no_cache": {
+    "requests": 20,
+    "upstream_calls": 160,
+    "calls_per_request": 8.0,
+    "first_ms": 1247.4,
+    "median_ms": 1262.0,
+    "p95_ms": 1270.1,
+    "median_after_first_ms": 1262.1,
+    "data_status": [
+     "live"
+    ]
+   },
+   "cache": {
+    "requests": 20,
+    "upstream_calls": 8,
+    "calls_per_request": 0.4,
+    "first_ms": 1265.6,
+    "median_ms": 1.9,
+    "p95_ms": 5.0,
+    "median_after_first_ms": 1.9,
+    "data_status": [
+     "live"
+    ]
+   }
+  },
+  "after": {
+   "code": "93fa707..279a0ce",
+   "started": "2026-12-13 23:30 KST",
+   "python": "3.11.18",
+   "no_cache": {
+    "requests": 20,
+    "upstream_calls": 160,
+    "calls_per_request": 8.0,
+    "first_ms": 1248.8,
+    "median_ms": 1248.3,
+    "p95_ms": 1259.1,
+    "median_after_first_ms": 1247.8,
+    "data_status": [
+     "live"
+    ]
+   },
+   "cache": {
+    "requests": 20,
+    "upstream_calls": 8,
+    "calls_per_request": 0.4,
+    "first_ms": 1249.3,
+    "median_ms": 2.6,
+    "p95_ms": 3.3,
+    "median_after_first_ms": 2.5,
+    "data_status": [
+     "live"
+    ]
+   }
+  },
+  "after_full_scan": {
+   "code": "portfolio/hardening (10절 전체 조회 수정 후)",
+   "started": "2026-12-15 00:49 KST",
+   "load_average_at_start": "1.96 2.80 2.83",
+   "python": "3.11.18",
+   "no_cache": {
+    "requests": 20,
+    "upstream_calls": 20,
+    "calls_per_request": 1.0,
+    "first_ms": 173.3,
+    "median_ms": 172.7,
+    "p95_ms": 175.1,
+    "median_after_first_ms": 172.7,
+    "data_status": [
+     "live"
+    ]
+   },
+   "cache": {
+    "requests": 20,
+    "upstream_calls": 1,
+    "calls_per_request": 0.05,
+    "first_ms": 174.3,
+    "median_ms": 3.2,
+    "p95_ms": 7.3,
+    "median_after_first_ms": 3.1,
+    "data_status": [
+     "live"
+    ]
+   }
+  }
+ }
+}

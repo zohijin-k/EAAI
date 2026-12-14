@@ -13,7 +13,7 @@ export function DecisionFlow({
 }) {
   const ksureDesc =
     dataStatus === "live"
-      ? "K-SURE 실시간 위험지수 연동 완료"
+      ? "K-SURE 위험지수 API 조회값 사용(30분 캐시)"
       : dataStatus === "cached"
       ? "K-SURE 최근 성공 데이터 사용"
       : "K-SURE 데모 데이터 사용";

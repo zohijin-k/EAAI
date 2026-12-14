@@ -138,3 +138,5 @@ class AnalyzeExportResponse(BaseModel):
     # Optional additions preserve the established frontend/PDF contract.
     ai_metadata: Optional[Dict[str, object]] = None
     review: Optional[Dict[str, object]] = None
+    # 출처·갱신 시점·재현 정보 (services/provenance.py). 선택 필드라 기존 프론트와 호환된다.
+    provenance: Optional[Dict[str, object]] = None

@@ -163,3 +163,15 @@ def test_country_scores_sorted_descending():
     assert values == sorted(values, reverse=True)
     # Vietnam이 export_fit/성장성에서 앞서므로 최고점이어야 한다.
     assert scored[0]["country"] == "Vietnam"
+
+
+def test_risk_level_label_follows_risk_index_in_both_formats():
+    # 공공데이터포털 명세의 riskIdx 는 정수, 기존 테스트·모의 서버는 "RI2" 문자열을 쓴다.
+    # 두 형식 모두 같은 위험 수준으로 읽혀야 화면의 위험 수준과 점수가 어긋나지 않는다.
+    from services.public_data_service import _map_risk_index_to_level
+
+    for raw, level in [(1, "Low"), ("RI2", "Low"), (3, "Medium"), ("RI4", "Medium"),
+                       (5, "High"), ("ri5", "High"), ("2", "Low")]:
+        assert _map_risk_index_to_level(raw) == level, raw
+    for raw in (None, "", "RI9", "abc", 0):
+        assert _map_risk_index_to_level(raw) == "Medium", raw

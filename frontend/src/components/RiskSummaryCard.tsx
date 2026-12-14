@@ -2,7 +2,17 @@ import { motion } from "framer-motion";
 import type { RiskSummary } from "../types/export";
 import { RiskGauge } from "./RiskGauge";
 
-export function RiskSummaryCard({ item, index = 0 }: { item: RiskSummary; index?: number }) {
+// riskDataStatus: provenance.country_risk_sources 의 국가별 상태(live/cached/mock).
+// 예전에는 상태와 무관하게 모든 카드에 'K-SURE API' 배지를 붙였다.
+export function RiskSummaryCard({
+  item,
+  index = 0,
+  riskDataStatus = null,
+}: {
+  item: RiskSummary;
+  index?: number;
+  riskDataStatus?: string | null;
+}) {
   return (
     <motion.article
       initial={{ opacity: 0, y: 20 }}
@@ -20,7 +30,7 @@ export function RiskSummaryCard({ item, index = 0 }: { item: RiskSummary; index?
             Overall: {item.overall_risk}
           </span>
         </div>
-        <KSUREBadge />
+        <KSUREBadge status={riskDataStatus} />
       </div>
 
       {/* Gauge */}
@@ -47,11 +57,22 @@ export function RiskSummaryCard({ item, index = 0 }: { item: RiskSummary; index?
   );
 }
 
-function KSUREBadge() {
+function KSUREBadge({ status }: { status: string | null }) {
+  const real = status === "live" || status === "cached";
+  if (!real) {
+    return (
+      <div className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">
+        <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-[0.14em]">Demo Data</span>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-1.5 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-1">
       <span className="h-1.5 w-1.5 rounded-full bg-accent-400 animate-ping-slow" />
-      <span className="text-[9px] font-bold text-accent-600 uppercase tracking-[0.14em]">K-SURE API</span>
+      <span className="text-[9px] font-bold text-accent-600 uppercase tracking-[0.14em]">
+        {status === "cached" ? "K-SURE Cached" : "K-SURE Live"}
+      </span>
     </div>
   );
 }

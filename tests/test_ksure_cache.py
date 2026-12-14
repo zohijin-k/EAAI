@@ -30,7 +30,7 @@ def _install_pages(monkeypatch, fail_flag, counter):
             return {
                 "response": {
                     "header": {"resultCode": "00"},
-                    "body": {"items": {"item": FAKE_ITEMS}},
+                    "body": {"items": {"item": FAKE_ITEMS}, "totalCount": len(FAKE_ITEMS)},
                 }
             }
         return {}

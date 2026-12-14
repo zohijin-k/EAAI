@@ -11,7 +11,9 @@ const WORKFLOW_PREVIEW = [
   { icon: "🔗", label: "K-SURE API" },
 ];
 
-export function EmptyState() {
+// ksureState: /api/ready 의 ksure.state. 예전에는 K-SURE 를 항상 연결됨으로 표시했다.
+export function EmptyState({ ksureState = null }: { ksureState?: string | null }) {
+  const ksureReal = ksureState === "live" || ksureState === "cached";
   const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
@@ -120,12 +122,13 @@ export function EmptyState() {
 
       {/* Data sources */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-5 py-5 sm:px-8">
-        <p className="text-xs font-semibold text-slate-400">Connected Public Data</p>
+        <p className="text-xs font-semibold text-slate-400">Public Data Sources</p>
         <div className="flex flex-wrap gap-2 sm:gap-3">
           {[
-            { label: "K-SURE", connected: true },
-            { label: "KOTRA", connected: false },
-            { label: "EXIM", connected: false },
+            { label: "K-SURE", connected: ksureReal },
+            // KOTRA·EXIM 은 어댑터가 자리표시자라 연결된 적이 없다.
+            { label: "KOTRA 미연동", connected: false },
+            { label: "EXIM 미연동", connected: false },
           ].map(({ label, connected }) => (
             <span
               key={label}

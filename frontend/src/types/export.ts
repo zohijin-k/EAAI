@@ -65,6 +65,35 @@ export interface DataSourceStatus {
   fetched_at?: string | null;
   cache_age_seconds?: number | null;
   dataset_name?: string | null;
+  // 운영 신뢰성 메타데이터 (선택 필드)
+  source_state?: string | null;
+  is_stale?: boolean | null;
+  cache_ttl_seconds?: number | null;
+  last_refresh_success_at?: string | null;
+  // 예시 데이터로 대체된 이유: public_data_mode_mock | country_not_mapped | country_not_in_dataset |
+  // no_api_key | cold_fetch_failed | upstream_cooldown | refresh_in_progress | adapter_not_implemented ...
+  fallback_reason?: string | null;
+}
+
+export interface Provenance {
+  generated_at: string;
+  input_sha256: string;
+  score_engine_version: string;
+  score_weights: Record<string, number>;
+  public_data_mode: string;
+  ai_mode: string;
+  ksure_dataset_sha256: string | null;
+  country_risk_sources: {
+    country: string;
+    risk_data_status: string;
+    risk_index: string | null;
+    fetched_at: string | null;
+    fallback_reason: string | null;
+  }[];
+  example_data_fields: string[];
+  deterministic_fields: string[];
+  ai_generated_fields: string[];
+  ai_fields_replaced_by_grounding: string[];
 }
 
 export interface AnalyzeExportResponse {
@@ -81,7 +110,9 @@ export interface AnalyzeExportResponse {
     source: "openrouter" | "openai" | "mock" | "fallback";
     model: string;
     fallback_reason?: string | null;
+    grounding?: { checked: boolean; passed: boolean; violations: { field: string; type: string; detail: string }[]; replaced_fields: string[] } | null;
   } | null;
+  provenance?: Provenance | null;
   review?: {
     enabled: boolean;
     verdict: "approved" | "revised" | "skipped";
@@ -119,6 +150,8 @@ export interface ReadinessResponse {
     refreshing: boolean;
     last_success_at: string | null;
     last_error: string | null;
+    last_failure_kind?: string | null;
+    cooldown_remaining_seconds?: number;
   };
   uptime_seconds: number;
 }

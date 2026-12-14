@@ -93,12 +93,21 @@ def get_country_risk_data(
             if normalized_risk.get("ksure_api_connected"):
                 return normalized_risk
 
+        fallback_reason = (risk_data or {}).get("fallback_reason") or "ksure_no_data"
+    else:
+        fallback_reason = "public_data_mode_mock"
+
     mock_risk = _get_mock_single_country_risk_data(country)
     mock_risk["ksure_api_connected"] = False
     mock_risk["ksure_api_message"] = "K-SURE Risk Index fallback to mock data"
     mock_risk["data_status"] = "mock"
+    mock_risk["source_state"] = "mock"
+    mock_risk["is_stale"] = False
     mock_risk["fetched_at"] = None
     mock_risk["cache_age_seconds"] = None
+    # 예시(데모) 위험 데이터로 대체된 이유: public_data_mode_mock / country_not_mapped /
+    # country_not_in_dataset / no_api_key / cold_fetch_failed / upstream_cooldown ...
+    mock_risk["fallback_reason"] = fallback_reason
     return mock_risk
 
 
@@ -506,11 +515,11 @@ def _normalize_risk_data_from_real_sources(
 ) -> Dict[str, Any]:
     if risk_data.get("connected") and risk_data.get("riskIdx") is not None:
         summary = (
-            "%s 시장의 K-SURE 위험지수는 %s이며, 업종은 %s 기준입니다."
+            "%s 시장의 K-SURE 위험지수는 %s이며, 업종 기준은 %s입니다."
             % (
                 country,
                 risk_data.get("riskIdx"),
-                risk_data.get("biztypNm", "기본"),
+                risk_data.get("industry_match_label") or risk_data.get("biztypNm", "기본"),
             )
         )
         return {
@@ -528,6 +537,7 @@ def _normalize_risk_data_from_real_sources(
             "biztypNm": risk_data.get("biztypNm"),
             "biztypCd": risk_data.get("biztypCd"),
             "industry_match_type": risk_data.get("industry_match_type"),
+            "industry_match_label": risk_data.get("industry_match_label"),
             "data_status": risk_data.get("data_status", "live"),
             "source_state": risk_data.get("source_state", risk_data.get("data_status", "live")),
             "is_stale": risk_data.get("is_stale", False),
@@ -537,6 +547,7 @@ def _normalize_risk_data_from_real_sources(
             "last_refresh_success_at": risk_data.get("last_refresh_success_at"),
             "fallback_reason": risk_data.get("fallback_reason"),
             "dataset_name": risk_data.get("dataset_name"),
+            "dataset_sha256": risk_data.get("dataset_sha256"),
         }
 
     return {
@@ -569,9 +580,13 @@ def _normalize_exchange_data_from_real_sources(
 
 
 def _map_risk_index_to_level(risk_index: Any) -> str:
-    try:
-        value = float(risk_index)
-    except (TypeError, ValueError):
+    # 공공데이터포털 명세상 riskIdx 는 정수(1~5)지만, "RI2" 같은 문자열도 점수 산식
+    # (score_engine.parse_risk_index)과 같은 규칙으로 읽어 위험 수준 표시와 점수가 어긋나지 않게 한다.
+    # 이전에는 float("RI2") 가 실패해 위험등급과 무관하게 항상 "Medium" 이 됐다.
+    from services.score_engine import parse_risk_index
+
+    value = parse_risk_index(risk_index)
+    if value is None:
         return "Medium"
 
     if value <= 2:

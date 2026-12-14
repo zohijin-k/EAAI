@@ -1,8 +1,8 @@
-from datetime import datetime
 from typing import Dict, List, Optional
 
 from prompts.strategy_prompt import STRATEGY_SYSTEM_PROMPT
 from schemas import AnalyzeExportRequest
+from services.ai_grounding import enforce_grounding
 from services.openai_service import get_ai_mode, run_ai_json_task
 from services.public_data_service import get_public_data_mode
 
@@ -107,6 +107,8 @@ def generate_strategy(
         lambda: fallback_ai,
     )
     normalized_ai = normalize_ai_strategy(ai_result["data"], fallback_ai)
+    # 형식 검증(normalize) 다음에 내용 검증: 입력에 없는 수치·국가가 들어간 필드는 결정적 문장으로 되돌린다.
+    normalized_ai, grounding = enforce_grounding(normalized_ai, fallback_ai, ai_context)
     strategy = normalized_ai["market_entry_strategy"]
     roadmap = normalized_ai["phased_roadmap"]
     executive_summary = normalized_ai["executive_summary"]
@@ -116,7 +118,7 @@ def generate_strategy(
     ksure_connected = bool(recommended_risk.get("ksure_api_connected"))
     data_status = recommended_risk.get("data_status", "mock")
     _, risk_grade, _ = _resolve_recommended_risk_grade(recommended_risk)
-    matched_industry = recommended_risk.get("biztypNm")
+    matched_industry = recommended_risk.get("industry_match_label") or recommended_risk.get("biztypNm")
 
     agent_trace = [
         "Company Agent: 기업 규모, 수출 경험, 산업 특성을 바탕으로 준비도와 수출 단계를 산정했습니다.",
@@ -128,8 +130,9 @@ def generate_strategy(
         "Prompt Builder: 전략 요약 생성을 위한 프롬프트 템플릿을 구성했습니다.",
         _build_ai_trace_message(ai_result),
         _build_public_data_trace_message(public_data_mode),
-        "KOTRA adapter prepared",
-        "EXIM adapter prepared",
+        # 예전 문구 'adapter prepared' 는 연결 준비가 끝난 것처럼 읽혔다. 두 어댑터는 빈 값을 돌려주는 자리표시자다.
+        "KOTRA adapter not connected (placeholder): market and certification data are examples",
+        "EXIM adapter not connected (placeholder): exchange-rate data are examples",
     ]
     agent_trace.extend(
         _build_ksure_trace_messages(data_status, matched_industry, risk_grade)
@@ -171,6 +174,7 @@ def generate_strategy(
                 "source": ai_result["source"],
                 "model": ai_result["model"],
                 "fallback_reason": ai_result["fallback_reason"],
+                "grounding": grounding,
             },
             "ai_strategy": normalized_ai,
             "public_data_mode": public_data_mode,
@@ -209,7 +213,7 @@ def _build_mock_ai_strategy(
         "certification_actions": certifications,
         "phased_roadmap": roadmap,
         "evidence_notes": ["K-SURE/공공데이터 상태: %s" % data_status],
-        "assumptions": ["KOTRA와 EXIM 정보는 현재 mock 데이터 범위입니다."],
+        "assumptions": ["KOTRA·EXIM 은 미연동이라 시장·인증·환율 정보는 예시(mock) 데이터입니다."],
     }
 
 
@@ -262,7 +266,7 @@ def _build_ai_trace_message(ai_result: Dict[str, object]) -> str:
 
 def _build_public_data_trace_message(public_data_mode: str) -> str:
     if public_data_mode == "real":
-        return "Public Data Service ready for real mode"
+        return "Public Data Service in real mode (K-SURE only; KOTRA/EXIM not connected)"
     return "Public Data Service executed in mock mode"
 
 
@@ -306,7 +310,9 @@ def _build_data_sources(
     last_refresh_success_at: Optional[str] = None,
     fallback_reason: Optional[str] = None,
 ) -> List[Dict[str, object]]:
-    now_iso = datetime.now().isoformat(timespec="seconds")
+    # last_updated 는 예전에는 '응답을 만든 시각'(now)이 들어가 예시 데이터도 방금 갱신된 것처럼
+    # 보였다. 이제 실데이터면 원천 조회 시각, 예시 데이터면 None 이다. 응답 생성 시각은
+    # provenance.generated_at 에 따로 둔다.
     is_real = data_status in ("live", "cached")
     ksure_dataset = dataset_name or "한국무역보험공사_국가별 업종별 위험지수"
     return [
@@ -315,7 +321,7 @@ def _build_data_sources(
             "status": "connected" if is_real else "fallback",
             "mode": "real" if is_real else "mock",
             "description": "한국무역보험공사 국가별 업종별 위험지수 (RI1~RI5)",
-            "last_updated": now_iso,
+            "last_updated": fetched_at if is_real else None,
             "industry_matched": matched_industry,
             "risk_grade": risk_grade,
             "data_status": data_status,
@@ -332,26 +338,32 @@ def _build_data_sources(
             "name": "KOTRA",
             "status": "fallback",
             "mode": "mock",
-            "description": "대한무역투자진흥공사 수입규제·해외인증 정보 API",
-            "last_updated": now_iso,
+            "description": "대한무역투자진흥공사 수입규제·해외인증 정보 API (미연동 · 예시 데이터 사용)",
+            "last_updated": None,
             "industry_matched": None,
             "risk_grade": None,
             "data_status": "mock",
             "fetched_at": None,
             "cache_age_seconds": None,
             "dataset_name": "대한무역투자진흥공사_수입규제·해외인증",
+            "source_state": "mock",
+            # kotra_adapter.py 의 함수는 모두 빈 값을 돌려주는 자리표시자다.
+            "fallback_reason": "adapter_not_implemented",
         },
         {
             "name": "EXIM",
             "status": "fallback",
             "mode": "mock",
-            "description": "한국수출입은행 해외경제 국가위험도 API",
-            "last_updated": now_iso,
+            "description": "한국수출입은행 해외경제 국가위험도 API (미연동 · 예시 데이터 사용)",
+            "last_updated": None,
             "industry_matched": None,
             "risk_grade": None,
             "data_status": "mock",
             "fetched_at": None,
             "cache_age_seconds": None,
             "dataset_name": "한국수출입은행_국가위험도",
+            "source_state": "mock",
+            # exim_adapter.py 의 fetch_exchange_rate 는 빈 값을 돌려주는 자리표시자다.
+            "fallback_reason": "adapter_not_implemented",
         },
     ]

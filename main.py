@@ -21,8 +21,10 @@ from agents.risk_agent import analyze_risks
 from agents.reviewer_agent import review_strategy
 from agents.strategy_agent import generate_strategy
 from schemas import AnalyzeExportRequest, AnalyzeExportResponse
+from services import log_safety
 from services.adapters import ksure_adapter
 from services.openai_service import get_ai_mode, get_ai_status
+from services.provenance import build_provenance
 from services.public_data_service import get_public_data_mode
 from services.score_engine import calculate_country_scores
 
@@ -37,6 +39,8 @@ logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
+# LOG_LEVEL=DEBUG 에서도 serviceKey·API 키·프롬프트 원문이 로그에 남지 않게 한다.
+log_safety.install()
 logger = logging.getLogger("eaai.api")
 
 
@@ -203,6 +207,12 @@ def readiness() -> Dict[str, Any]:
             "refreshing": ks["refreshing"],
             "last_success_at": ks["last_success_at"],
             "last_error": ks["last_error"],
+            "last_failure_kind": ks["last_failure_kind"],
+            "cooldown_remaining_seconds": ks["cooldown_remaining_seconds"],
+            # 지금 쓰는 캐시의 행 수·totalCount, 마지막 갱신 시도의 건수 검증(받은 건수·완료 여부·요청 수·미완료 사유)
+            "rows_cached": ks["rows_cached"],
+            "cache_total_count": ks["cache_total_count"],
+            "last_scan": ks["last_scan"],
         },
         "uptime_seconds": _uptime(),
     }
@@ -234,6 +244,15 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
         regulation_analysis=regulation_analysis,
         strategy_result=strategy,
     )
+    ai_metadata = strategy.get("notes", {}).get("ai")
+    provenance = build_provenance(
+        request_payload=payload.model_dump(),
+        risk_analysis=risk_analysis,
+        public_data_mode=get_public_data_mode(),
+        ai_mode=get_ai_mode(),
+        ai_metadata=ai_metadata,
+        review=strategy.get("review"),
+    )
     return AnalyzeExportResponse(
         recommended_country=strategy["recommended_country"],
         country_scores=scored_countries,
@@ -244,8 +263,9 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
         executive_summary=strategy["executive_summary"],
         agent_trace=strategy["agent_trace"],
         data_sources=strategy.get("data_sources", []),
-        ai_metadata=strategy.get("notes", {}).get("ai"),
+        ai_metadata=ai_metadata,
         review=strategy.get("review"),
+        provenance=provenance,
     )
 
 
