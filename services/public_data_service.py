@@ -515,11 +515,11 @@ def _normalize_risk_data_from_real_sources(
 ) -> Dict[str, Any]:
     if risk_data.get("connected") and risk_data.get("riskIdx") is not None:
         summary = (
-            "%s 시장의 K-SURE 위험지수는 %s이며, 업종은 %s 기준입니다."
+            "%s 시장의 K-SURE 위험지수는 %s이며, 업종 기준은 %s입니다."
             % (
                 country,
                 risk_data.get("riskIdx"),
-                risk_data.get("biztypNm", "기본"),
+                risk_data.get("industry_match_label") or risk_data.get("biztypNm", "기본"),
             )
         )
         return {
@@ -537,6 +537,7 @@ def _normalize_risk_data_from_real_sources(
             "biztypNm": risk_data.get("biztypNm"),
             "biztypCd": risk_data.get("biztypCd"),
             "industry_match_type": risk_data.get("industry_match_type"),
+            "industry_match_label": risk_data.get("industry_match_label"),
             "data_status": risk_data.get("data_status", "live"),
             "source_state": risk_data.get("source_state", risk_data.get("data_status", "live")),
             "is_stale": risk_data.get("is_stale", False),

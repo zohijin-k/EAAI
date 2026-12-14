@@ -119,7 +119,8 @@ def calculate_country_scores(
             "company_readiness": company_readiness,
         })
 
-        matched_industry = risk.get("biztypNm")
+        # 국가 대표값을 쓴 경우 업종명 대신 '업종 미일치' 표시가 들어간다(ksure_adapter.industry_match_label).
+        matched_industry = risk.get("industry_match_label") or risk.get("biztypNm")
         data_source = "K-SURE" if risk_is_real else "mock"
 
         priority = _priority_from_score(export_suitability_score)
@@ -190,7 +191,10 @@ def _build_score_reason(
     matched_industry: Optional[str],
     export_suitability_score: int,
 ) -> str:
-    if risk_is_real:
+    if risk_is_real and matched_industry and matched_industry.startswith("업종 미일치"):
+        # 국가 대표값: 업종명 자리에 넣지 않고 괄호로 따로 밝힌다.
+        risk_source = "K-SURE 위험등급 %s(%s, 위험점수 %s)" % (risk_grade, matched_industry, risk_score)
+    elif risk_is_real:
         industry_label = (matched_industry + " ") if matched_industry else ""
         risk_source = "K-SURE %s위험등급 %s(위험점수 %s)" % (
             industry_label,

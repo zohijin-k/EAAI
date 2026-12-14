@@ -19,6 +19,17 @@
     partial     정상 형식이지만 분석에 필요한 국가가 하나도 없는 데이터
     empty       정상 형식이지만 항목 0건
 
+데이터·서버 동작 조정(MockKsureServer.set / 생성자 인자, 모드와 함께 쓴다):
+    total_rows        데이터 총건수 (기본 1000, 1994 처럼 25의 배수가 아니어도 됨)
+    required_positions  필수 4개국을 둘 국가 순번 (기본 9,17,21,29 / 뒤쪽 행에 두면 전체 조회 확인용)
+    row_cap           한 요청에 돌려주는 최대 행 수 (서버의 numOfRows 제한 흉내)
+    truncate_at       totalCount 는 그대로 두고 이 행까지만 내준다 (부분 응답)
+    change_total_after  (n, rows): n 번째 호출 뒤 총건수를 rows 로 바꾼다 (조회 중 데이터 변경)
+    hang_after        n 번 호출 뒤부터 응답을 붙잡는다 (중간 페이지 타임아웃)
+    country_names     {"아랍에미리트 연합": "합성-다른표기"} 처럼 국가 표기를 바꾼다 (이름 불일치)
+    drop_industries   {"미국": ["10"]} 처럼 국가별 업종 행을 뺀다 (업종 누락)
+    result_code       정상 응답의 resultCode (기본 "00", 실제 K-SURE 는 "0" 을 돌려줬다)
+
 실행 중 전환/조회(같은 포트):
     GET /__control?mode=http500&latency_ms=0   모드 변경
     GET /__stats                                누적 호출 수 조회
@@ -36,7 +47,7 @@ from urllib.parse import parse_qs, urlparse
 API_PATH = "/B552696/ksight/riskindex"
 
 # 분석에 쓰이는 4개국(ksure_adapter.COUNTRY_NAME_MAP 의 값)과 그 밖의 합성 국가.
-REQUIRED_COUNTRIES = ["미국", "베트남", "아랍에미리트", "일본"]
+REQUIRED_COUNTRIES = ["미국", "베트남", "아랍에미리트 연합", "일본"]  # 실제 응답의 표기
 FILLER_COUNTRIES = ["합성국가%02d" % i for i in range(1, 37)]
 INDUSTRIES = [
     ("10", "식료품 제조업"),
@@ -47,21 +58,26 @@ INDUSTRIES = [
 ] + [("%02d" % code, "합성업종%02d" % code) for code in range(40, 60)]
 
 
-def build_dataset(include_required: bool = True) -> List[Dict[str, str]]:
-    """결정적인(매번 같은) 합성 데이터셋. 40개국 x 25업종 = 1000행 = 10페이지.
+def build_dataset(include_required: bool = True, total_rows: int = 1000,
+                  required_positions=(9, 17, 21, 29), country_names: Dict[str, str] = None,
+                  drop_industries: Dict[str, List[str]] = None) -> List[Dict[str, str]]:
+    """결정적인(매번 같은) 합성 데이터셋. 기본 40개국 x 25업종 = 1000행.
 
-    필수 4개국은 3·5·6·8번째 페이지에 흩어 놓아, 어댑터의 '필요한 국가를 모두 찾으면
-    조기 종료' 로직이 8페이지에서 멈추는 상황을 만든다.
+    필수 4개국은 기본으로 10·18·22·30번째 국가(3·5·6·8번째 100행 페이지)에 흩어 놓는다.
+    total_rows 를 늘리면 합성 국가를 더 붙이고, 마지막 국가는 잘라서 정확히 total_rows 행을 만든다.
     """
-    countries = list(FILLER_COUNTRIES)
+    needed = -(-total_rows // len(INDUSTRIES)) + 4
+    fillers = ["합성국가%02d" % i for i in range(1, needed + 1)]
+    countries = list(fillers)
     if include_required:
-        for position, name in zip((9, 17, 21, 29), REQUIRED_COUNTRIES):
-            countries.insert(position, name)
-    else:
-        countries += ["합성국가%02d" % i for i in range(37, 41)]
+        for position, name in zip(required_positions, REQUIRED_COUNTRIES):
+            countries.insert(position, (country_names or {}).get(name, name))
+    drops = {(country_names or {}).get(k, k): set(v) for k, v in (drop_industries or {}).items()}
     rows = []
     for c_index, country in enumerate(countries):
         for i_index, (code, name) in enumerate(INDUSTRIES):
+            if code in drops.get(country, ()):
+                continue
             grade = (c_index * 7 + i_index * 3) % 5 + 1  # 1~5, 의미 없는 합성 값
             rows.append({
                 "ctryCd": "S%03d" % c_index,
@@ -70,14 +86,14 @@ def build_dataset(include_required: bool = True) -> List[Dict[str, str]]:
                 "biztypNm": name,
                 "riskIdx": "RI%d" % grade,
             })
-    return rows
+    return rows[:total_rows]
 
 
 class MockState:
     """모드·지연·호출 수를 담는 스레드 안전 상태."""
 
     def __init__(self, mode: str = "ok", latency_ms: int = 0, hang_seconds: float = 30.0,
-                 retry_after: int = 7) -> None:
+                 retry_after: int = 7, **data: Any) -> None:
         self.lock = threading.Lock()
         self.mode = mode
         self.latency_ms = latency_ms
@@ -85,14 +101,41 @@ class MockState:
         self.retry_after = retry_after
         self.api_calls = 0
         self.calls_by_mode: Dict[str, int] = {}
-        self.dataset = build_dataset(True)
-        self.partial_dataset = build_dataset(False)
+        self.requested_rows: List[int] = []
+        self.configure(**data)
 
-    def record(self) -> str:
+    DATA_KEYS = ("total_rows", "required_positions", "country_names", "drop_industries")
+
+    def configure(self, total_rows: int = 1000, required_positions=(9, 17, 21, 29),
+                  country_names: Dict[str, str] = None, drop_industries: Dict[str, List[str]] = None,
+                  row_cap: int = None, truncate_at: int = None, change_total_after=None,
+                  hang_after: int = None, result_code: str = "00") -> None:
+        self.data = {"total_rows": total_rows, "required_positions": tuple(required_positions),
+                     "country_names": country_names, "drop_industries": drop_industries}
+        self.dataset = build_dataset(True, **self.data)
+        self.partial_dataset = build_dataset(False, total_rows=total_rows)
+        self.row_cap = row_cap
+        self.truncate_at = truncate_at
+        self.change_total_after = change_total_after
+        self.hang_after = hang_after
+        self.result_code = result_code
+
+    def record(self, num_rows: int = 0) -> str:
         with self.lock:
             self.api_calls += 1
+            self.requested_rows.append(num_rows)
             self.calls_by_mode[self.mode] = self.calls_by_mode.get(self.mode, 0) + 1
+            if self.hang_after is not None and self.api_calls > self.hang_after:
+                return "hang"
             return self.mode
+
+    def after_call(self) -> None:
+        with self.lock:
+            change = self.change_total_after
+            if change and self.api_calls == change[0]:
+                self.data["total_rows"] = change[1]
+                self.dataset = build_dataset(True, **self.data)
+                self.change_total_after = None
 
     def stats(self) -> Dict[str, Any]:
         with self.lock:
@@ -103,13 +146,17 @@ class MockState:
         with self.lock:
             self.api_calls = 0
             self.calls_by_mode = {}
+            self.requested_rows = []
 
 
-def _ok_body(rows: List[Dict[str, str]], page: int, size: int) -> Dict[str, Any]:
+def _ok_body(rows: List[Dict[str, str]], page: int, size: int, row_cap: int = None,
+             truncate_at: int = None, result_code: str = "00") -> Dict[str, Any]:
     start = (page - 1) * size
+    served = rows[:truncate_at] if truncate_at is not None else rows
+    count = min(size, row_cap) if row_cap else size
     return {"response": {
-        "header": {"resultCode": "00", "resultMsg": "NORMAL SERVICE."},
-        "body": {"items": {"item": rows[start:start + size]},
+        "header": {"resultCode": result_code, "resultMsg": "NORMAL SERVICE."},
+        "body": {"items": {"item": served[start:start + count]},
                  "numOfRows": size, "pageNo": page, "totalCount": len(rows)},
     }}
 
@@ -157,11 +204,17 @@ def make_handler(state: MockState):
             if parsed.path != API_PATH:
                 return self._json(404, {"error": "not_found"})
 
-            mode = state.record()
-            if state.latency_ms:
-                time.sleep(state.latency_ms / 1000.0)
             page = int(query.get("pageNo", ["1"])[0])
             size = int(query.get("numOfRows", ["100"])[0])
+            mode = state.record(size)
+            if state.latency_ms:
+                time.sleep(state.latency_ms / 1000.0)
+            try:
+                return self._answer(mode, page, size)
+            finally:
+                state.after_call()
+
+        def _answer(self, mode: str, page: int, size: int) -> None:
 
             if mode == "hang":
                 time.sleep(state.hang_seconds)
@@ -187,7 +240,8 @@ def make_handler(state: MockState):
                 return self._json(200, _ok_body(state.partial_dataset, page, size))
             if mode == "empty":
                 return self._json(200, _ok_body([], page, size))
-            return self._json(200, _ok_body(state.dataset, page, size))
+            return self._json(200, _ok_body(state.dataset, page, size, state.row_cap, state.truncate_at,
+                                             state.result_code))
 
     return Handler
 
@@ -230,9 +284,19 @@ class MockKsureServer:
             if hang_seconds is not None:
                 self.state.hang_seconds = hang_seconds
 
+    def configure(self, **data: Any) -> None:
+        """데이터·서버 동작을 바꾼다. 넘기지 않은 항목은 기본값으로 돌아간다."""
+        with self.state.lock:
+            self.state.configure(**data)
+
     @property
     def calls(self) -> int:
         return self.state.stats()["api_calls"]
+
+    @property
+    def requested_rows(self) -> List[int]:
+        with self.state.lock:
+            return list(self.state.requested_rows)
 
     def reset_counts(self) -> None:
         self.state.reset_counts()

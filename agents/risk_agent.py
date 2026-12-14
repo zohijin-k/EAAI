@@ -47,6 +47,7 @@ def analyze_risks(
                 "riskIdx": risk.get("riskIdx"),
                 "biztypNm": risk.get("biztypNm"),
                 "industry_match_type": risk.get("industry_match_type"),
+                "industry_match_label": risk.get("industry_match_label"),
                 "data_status": risk.get("data_status", "mock"),
                 "source_state": risk.get("source_state", risk.get("data_status", "mock")),
                 "is_stale": risk.get("is_stale", False),

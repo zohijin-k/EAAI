@@ -63,13 +63,14 @@ def upstream(mock_server, monkeypatch):
     ka.reset_caches()
 
 
-def test_ok_scans_until_required_countries_then_caches(upstream):
+def test_ok_fetches_whole_dataset_in_one_request_then_caches(upstream):
     items, meta = ka.get_dataset()
     assert meta["status"] == "live"
-    # 합성 데이터셋은 필수 4개국을 8페이지까지 흩어 놓았다 -> 8회 호출 후 조기 종료
-    assert upstream.calls == 8
+    # 1000행 데이터: 첫 요청(numOfRows=1000)이 totalCount 와 같아 1회로 끝난다(예전: 100행 x 8페이지 후 조기 종료)
+    assert upstream.calls == 1 and upstream.requested_rows == [1000]
+    assert len(items) == 1000
     ka.get_dataset()
-    assert upstream.calls == 8  # TTL 캐시 hit: 추가 호출 없음
+    assert upstream.calls == 1  # TTL 캐시 hit: 추가 호출 없음
 
 
 @pytest.mark.parametrize("mode,kind", [
@@ -161,21 +162,26 @@ def test_stale_cache_survives_outage_without_hammering(upstream, monkeypatch):
     assert upstream.calls == 1
 
 
-def test_mid_scan_failure_keeps_rows_already_received(monkeypatch):
+def test_mid_scan_failure_is_not_served_as_live(monkeypatch):
+    # 예전에는 중간 페이지가 실패해도 받은 행만으로 live 캐시를 만들었다. 이제 부분 데이터는 쓰지 않는다.
     monkeypatch.setenv("PUBLIC_DATA_MODE", "real")
     monkeypatch.setenv("KSURE_API_KEY", "dummy")
     ka.reset_caches()
-    full_page = [{"ctryNm": "베트남", "biztypNm": "식료품 제조업", "biztypCd": "10", "riskIdx": "RI2"}] * 100
+    first = [{"ctryNm": "베트남", "biztypNm": "식료품 제조업", "biztypCd": "10", "riskIdx": "RI2"}] * 1000
 
     def fake_page(api_key, page_number):
-        if page_number == 1:
-            return {"response": {"header": {"resultCode": "00"}, "body": {"items": {"item": full_page}}}}
+        if ka._scan_ctx.num_rows == 1000:
+            return {"response": {"header": {"resultCode": "00"},
+                                 "body": {"items": {"item": first}, "totalCount": 1994}}}
         ka._scan_ctx.failure = "http_5xx"
         return {}
 
     monkeypatch.setattr(ka, "_fetch_ksure_page", fake_page)
     items, meta = ka.get_dataset()
-    assert meta["status"] == "live" and len(items) == 100
-    assert "http_5xx" in ka.get_cache_status()["last_error"]
+    assert items == [] and meta["status"] == "mock"
+    status = ka.get_cache_status()
+    assert status["last_scan"]["complete"] is False
+    assert status["last_scan"]["rows_received"] == 1000 and status["last_scan"]["total_count"] == 1994
+    assert "기존 캐시 유지" in status["last_error"]
     ka.reset_caches()
 

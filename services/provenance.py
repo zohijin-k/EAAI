@@ -54,6 +54,8 @@ def build_provenance(
             "risk_index": risk.get("riskIdx") if status in ("live", "cached") else None,
             "fetched_at": risk.get("fetched_at"),
             "fallback_reason": risk.get("fallback_reason") if status == "mock" else None,
+            # exact_name | code | partial | representative(업종 미일치, 국가 대표값). 예시 데이터면 None.
+            "industry_match_type": risk.get("industry_match_type") if status in ("live", "cached") else None,
         })
         dataset_sha = dataset_sha or risk.get("dataset_sha256")
 

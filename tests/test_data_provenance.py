@@ -75,7 +75,8 @@ def test_real_mode_labels_each_country_separately(monkeypatch):
     monkeypatch.setenv("PUBLIC_DATA_MODE", "real")
     monkeypatch.setenv("KSURE_API_KEY", "dummy")
     monkeypatch.setattr(ka, "_fetch_ksure_page", lambda api_key, page_number: {
-        "response": {"header": {"resultCode": "00"}, "body": {"items": {"item": FAKE_ITEMS}}}
+        "response": {"header": {"resultCode": "00"},
+                     "body": {"items": {"item": FAKE_ITEMS}, "totalCount": len(FAKE_ITEMS)}}
     } if page_number == 1 else {})
     body = _analyze()
     prov = body["provenance"]

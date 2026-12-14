@@ -118,7 +118,7 @@ def generate_strategy(
     ksure_connected = bool(recommended_risk.get("ksure_api_connected"))
     data_status = recommended_risk.get("data_status", "mock")
     _, risk_grade, _ = _resolve_recommended_risk_grade(recommended_risk)
-    matched_industry = recommended_risk.get("biztypNm")
+    matched_industry = recommended_risk.get("industry_match_label") or recommended_risk.get("biztypNm")
 
     agent_trace = [
         "Company Agent: 기업 규모, 수출 경험, 산업 특성을 바탕으로 준비도와 수출 단계를 산정했습니다.",

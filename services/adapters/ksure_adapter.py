@@ -14,12 +14,19 @@ KSURE_RISK_INDEX_URL = "https://apis.data.go.kr/B552696/ksight/riskindex"
 DATASET_NAME = "한국무역보험공사_국가별 업종별 위험지수"
 logger = logging.getLogger("eaai.ksure")
 
-COUNTRY_NAME_MAP = {
-    "United States": "미국",
-    "Vietnam": "베트남",
-    "United Arab Emirates": "아랍에미리트",
-    "Japan": "일본",
+# 분석 국가 -> K-SURE 행(ctryNm 이름 또는 ctryCd 코드). 이름·코드는 실제 응답에서 확인한 값만 넣는다
+# (확인 기록: docs/verification.md 10절). 어느 것과도 맞지 않으면 그 국가는 예시 데이터로 대체되고
+# fallback_reason=country_not_in_dataset 으로 표시된다.
+# 2026-12-15 실제 응답(1,994행) 확인: 미국·베트남·일본은 아래 이름 그대로 있었고, 아랍에미리트는
+# ctryNm "아랍에미리트 연합"(띄어쓰기 포함), ctryCd "AE" 로 있었다.
+COUNTRY_MAP: Dict[str, Dict[str, Tuple[str, ...]]] = {
+    "United States": {"names": ("미국",), "codes": ()},
+    "Vietnam": {"names": ("베트남",), "codes": ()},
+    "United Arab Emirates": {"names": ("아랍에미리트 연합",), "codes": ("AE",)},
+    "Japan": {"names": ("일본",), "codes": ()},
 }
+# 하위호환: 국가 -> 대표 한글 이름
+COUNTRY_NAME_MAP = {country: spec["names"][0] for country, spec in COUNTRY_MAP.items()}
 
 # Simple industry -> K-SURE 업종(biztypNm/biztypCd) 매핑.
 INDUSTRY_MAP = [
@@ -54,10 +61,15 @@ INDUSTRY_MAP = [
 _DATASET_CACHE_TTL_SECONDS = 1800        # fresh(=LIVE) 캐시 유효시간 30분
 _RECENT_SUCCESS_TTL_SECONDS = 86400      # stale 재사용 최대 24시간
 
-# fresh 캐시: 이 시간 안에서는 LIVE로 즉시 반환
-_dataset_cache: Dict[str, Any] = {"items": None, "fetched_at": 0.0}
+# 한 번 갱신의 첫 요청 행 수. 직전 완전 조회의 totalCount 를 알면 그보다 조금 크게 요청해 1회로 끝낸다.
+_DEFAULT_PAGE_SIZE = 1000
+# 한 요청에서 받을 최대 행 수. totalCount 가 이보다 크면 이 크기로 나눠 받는다.
+_DEFAULT_MAX_ROWS_PER_REQUEST = 5000
+
+# fresh 캐시: 이 시간 안에서는 LIVE로 즉시 반환. 캐시는 '완전 조회'(받은 건수 == totalCount)로만 채운다.
+_dataset_cache: Dict[str, Any] = {"items": None, "fetched_at": 0.0, "total_count": None}
 # 최근 성공(stale 재사용 가능) 캐시
-_successful_dataset_cache: Dict[str, Any] = {"items": None, "fetched_at": 0.0}
+_successful_dataset_cache: Dict[str, Any] = {"items": None, "fetched_at": 0.0, "total_count": None}
 
 # 갱신 상태(안전한 요약 값만 보관 — 원문 예외/키 미보관)
 _state: Dict[str, Any] = {
@@ -67,6 +79,8 @@ _state: Dict[str, Any] = {
     # 실패 분류(timeout/http_5xx/rate_limited/auth/quota/malformed/...)와 재시도 금지 시각.
     "last_failure_kind": None,
     "cooldown_until": 0.0,
+    # 마지막 갱신 시도의 건수 검증 결과(값이 아니라 건수·판정만)
+    "last_scan": None,
 }
 
 # single-flight: 캐시 만료/콜드 시 외부 조회를 한 번만 수행하도록 보호
@@ -74,7 +88,7 @@ _refresh_lock = threading.Lock()
 
 # 한 번의 스캔(=refresh) 동안의 문맥. 스캔은 항상 _refresh_lock 을 쥔 한 스레드에서만
 # 돌기 때문에 thread-local 로 충분하다. _fetch_ksure_page 의 시그니처(api_key, page_number)를
-# 바꾸지 않으려고(테스트 대역과 호환) 마감 시각과 실패 정보를 여기로 주고받는다.
+# 바꾸지 않으려고(테스트 대역과 호환) 마감 시각·요청 행 수(num_rows)·실패 정보를 여기로 주고받는다.
 _scan_ctx = threading.local()
 
 # 재시도해도 결과가 같을 실패: 즉시 스캔을 멈추고 쿨다운에 들어간다.
@@ -138,6 +152,9 @@ def reset_caches() -> None:
     _dataset_cache["fetched_at"] = 0.0
     _successful_dataset_cache["items"] = None
     _successful_dataset_cache["fetched_at"] = 0.0
+    _dataset_cache["total_count"] = None
+    _successful_dataset_cache["total_count"] = None
+    _state["last_scan"] = None
     _state["last_refresh_attempt_at"] = None
     _state["last_refresh_success_at"] = None
     _state["last_refresh_error"] = None
@@ -214,105 +231,207 @@ def dataset_fingerprint(items: Optional[List[Dict[str, Any]]]) -> Optional[str]:
 
 
 # ── 외부 조회 (bounded timeout + retry) ─────────────────────────
+def _country_rows(items: List[Dict[str, Any]], country: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """분석 국가에 해당하는 행과 매칭 방식('name' | 'code')을 돌려준다. 없으면 ([], None)."""
+    spec = COUNTRY_MAP.get(country)
+    if not spec:
+        return [], None
+    names, codes = set(spec["names"]), set(spec["codes"])
+    by_name = [it for it in items if str(it.get("ctryNm", "")).strip() in names]
+    if by_name:
+        return by_name, "name"
+    by_code = [it for it in items if codes and str(it.get("ctryCd", "")).strip() in codes]
+    return (by_code, "code") if by_code else ([], None)
+
+
 def _dataset_has_required(items: List[Dict[str, Any]]) -> bool:
     """분석에 필요한 매핑 국가가 최소 1개 이상 포함되어야 '사용 가능한' 실데이터로 인정."""
-    have = {str(it.get("ctryNm", "")).strip() for it in items}
-    return len(have & set(COUNTRY_NAME_MAP.values())) >= 1
+    return any(_country_rows(items, country)[0] for country in COUNTRY_MAP)
 
 
-def _scan_pages(start_ts: float, budget: Optional[int] = None) -> List[Dict[str, Any]]:
+def _total_count(payload: Dict[str, Any]) -> Optional[int]:
+    body = (payload.get("response") or {}).get("body") or payload.get("body") or {}
+    try:
+        value = int(str(body.get("totalCount")).strip())
+    except (TypeError, ValueError):
+        return None
+    return value if value >= 0 else None
+
+
+def _headroom(total: int) -> int:
+    """총건수가 조회 사이에 조금 늘어도 한 번에 받도록 더 요청할 행 수."""
+    return max(100, total // 10)
+
+
+def _scan_pages(start_ts: float, budget: Optional[int] = None) -> Dict[str, Any]:
+    """K-SURE 데이터셋 전체를 numOfRows·totalCount 로 받아 온다.
+
+    - 1회차: numOfRows = max(KSURE_PAGE_SIZE, 직전 완전 조회 totalCount + 여유) (상한 KSURE_MAX_ROWS_PER_REQUEST).
+      받은 건수 == totalCount 이면 1회로 끝.
+    - 서버가 요청한 만큼 줬는데 totalCount 가 더 크면 2회차: numOfRows = totalCount + 여유 로 한 번 더(정상 2회).
+    - 서버가 요청보다 적게 줬고 totalCount 보다도 적으면 서버의 행 수 제한으로 보고 그 크기로 나눠 받는다.
+      필요한 요청 수가 KSURE_MAX_PAGES 를 넘으면 보내지 않고 미완료로 끝낸다.
+    - 국가 이름을 찾았다고 멈추지 않는다(같은 국가의 다른 업종 행이 뒤에 있을 수 있다).
+    - 완료(complete)는 '받은 건수 == 마지막 응답의 totalCount' 이고 페이지 사이 totalCount 가 바뀌지 않았을 때뿐이다.
+    """
+    result: Dict[str, Any] = {"items": [], "total_count": None, "complete": False,
+                              "requests": 0, "incomplete_reason": None}
     api_key = os.getenv("KSURE_API_KEY", "").strip()
     if not api_key:
-        return []
-    max_pages = _cfg_int("KSURE_MAX_PAGES", 10, minimum=1, maximum=50)
+        result["incomplete_reason"] = "no_api_key"
+        return result
+    max_requests = _cfg_int("KSURE_MAX_PAGES", 10, minimum=1, maximum=50)
+    max_rows = _cfg_int("KSURE_MAX_ROWS_PER_REQUEST", _DEFAULT_MAX_ROWS_PER_REQUEST, minimum=10, maximum=20000)
+    page_size = _cfg_int("KSURE_PAGE_SIZE", _DEFAULT_PAGE_SIZE, minimum=10, maximum=20000)
+    known_total = _successful_dataset_cache.get("total_count")
+    if isinstance(known_total, int) and known_total > 0:
+        page_size = max(page_size, known_total + _headroom(known_total))
+    page_size = min(page_size, max_rows)
     total_timeout = budget if budget is not None else _cfg_int(
         "KSURE_TOTAL_TIMEOUT_SECONDS", 60, minimum=3, maximum=180
     )
-    wanted = set(COUNTRY_NAME_MAP.values())
 
     # 페이지 조회 함수가 재시도·타임아웃을 이 마감 시각 안에서만 쓰도록 문맥을 넘긴다.
     _scan_ctx.deadline = start_ts + total_timeout
     _scan_ctx.failure = None
     _scan_ctx.retry_after = None
 
-    all_items: List[Dict[str, Any]] = []
-    seen_countries = set()
-    for page_number in range(1, max_pages + 1):
+    def request(page_number: int, num_rows: int) -> Optional[Dict[str, Any]]:
         if (time.time() - start_ts) > total_timeout:
-            logger.warning("K-SURE scan hit total timeout (%ss) at page %s", total_timeout, page_number)
-            if not all_items and not _scan_ctx.failure:
-                _scan_ctx.failure = "budget_exhausted"
-            break
+            _scan_ctx.failure = _scan_ctx.failure or "budget_exhausted"
+            return None
+        if result["requests"] >= max_requests:
+            result["incomplete_reason"] = "request_limit"
+            return None
+        result["requests"] += 1
+        _scan_ctx.num_rows = num_rows
         payload = _fetch_ksure_page(api_key=api_key, page_number=page_number)
         if not payload:
-            # 이전 구현은 실패한 페이지를 건너뛰고(continue) 다음 페이지를 계속 호출했다.
-            # 401·429·한도초과처럼 모든 페이지가 똑같이 실패하는 상황에서 요청 1건이
-            # 최대 10페이지 x 3회를 두드리게 되므로, 실패하면 스캔을 멈춘다.
-            if not _scan_ctx.failure:
-                _scan_ctx.failure = "page_failed"
+            # 실패하면 다음 페이지로 넘어가지 않는다(401·429·한도초과에서 같은 실패를 반복하지 않도록).
+            _scan_ctx.failure = _scan_ctx.failure or "page_failed"
             logger.warning("K-SURE scan stopped at page %s (%s)", page_number, _scan_ctx.failure)
-            break
-        items = _extract_items(payload)
-        if not items:
-            break
-        all_items.extend(items)
-        for it in items:
-            seen_countries.add(str(it.get("ctryNm", "")).strip())
-        # 필요한 국가를 모두 찾으면 조기 종료 (스캔 시간 단축)
-        if wanted.issubset(seen_countries):
-            logger.info("K-SURE early stop: all required countries found by page %s", page_number)
-            break
-        if len(items) < 100:
-            break
-    return all_items
+            return None
+        return payload
+
+    def finish(items: List[Dict[str, Any]], total: Optional[int], reason: Optional[str] = None) -> Dict[str, Any]:
+        result["items"], result["total_count"] = items, total
+        if reason is None and total is None:
+            reason = "no_total_count"
+        if reason is None and len(items) != total:
+            reason = "count_mismatch"
+        result["complete"] = reason is None
+        result["incomplete_reason"] = reason if reason else None
+        return result
+
+    def failed(items: List[Dict[str, Any]], total: Optional[int]) -> Dict[str, Any]:
+        return finish(items, total, result["incomplete_reason"] or _scan_ctx.failure or "page_failed")
+
+    def paginate(items: List[Dict[str, Any]], total: int, size: int) -> Dict[str, Any]:
+        pages = -(-total // size)
+        if pages - 1 > max_requests - result["requests"]:
+            # 요청 상한 안에서 전체를 받을 수 없으면 보내 봐야 미완료다. 보내지 않는다.
+            return finish(items, total, "request_limit")
+        for page_number in range(2, pages + 1):
+            payload = request(page_number, size)
+            if payload is None:
+                return failed(items, total)
+            if _total_count(payload) != total:
+                return finish(items, total, "total_changed")
+            chunk = _extract_items(payload)
+            items = items + chunk
+            if len(chunk) < size and page_number < pages:
+                return finish(items, total, "short_page")
+        return finish(items, total)
+
+    first = request(1, page_size)
+    if first is None:
+        return failed([], None)
+    items, total = _extract_items(first), _total_count(first)
+    if total is None:
+        return finish(items, None, "no_total_count")
+    if len(items) >= total:
+        return finish(items, total)
+    if len(items) == page_size:
+        if total + _headroom(total) <= max_rows:
+            size = total + _headroom(total)
+            second = request(1, size)
+            if second is None:
+                return failed(items, total)
+            items2, total2 = _extract_items(second), _total_count(second)
+            if total2 is None:
+                return finish(items2, None, "no_total_count")
+            if len(items2) < total2 and len(items2) == size:
+                return finish(items2, total2, "total_changed")  # 여유분보다 더 늘었다: 다음 갱신에서 다시
+            if 0 < len(items2) < total2:
+                # 1회차 크기까지만 주는 서버(행 수 제한)라면 그 크기로 나눠 받는다.
+                return paginate(items2, total2, len(items2))
+            return finish(items2, total2)
+        return paginate(items, total, page_size)
+    if not items:
+        return finish(items, total, "short_page")
+    # 요청보다 적게, totalCount 보다도 적게 왔다 -> 서버의 한 요청 행 수 제한으로 보고 그 크기로 나눈다.
+    return paginate(items, total, len(items))
 
 
 def _do_live_fetch_core(now: float, budget: Optional[int] = None) -> bool:
     """실제 외부 조회 + 캐시 원자적 갱신. 호출자가 _refresh_lock을 보유한다고 가정.
 
-    필수 국가가 없는 '부분 응답'은 live로 인정하지 않고 이전 캐시를 보존한다
-    (부분 데이터를 live로 잘못 라벨링하는 것을 방지).
+    캐시는 완전 조회(받은 건수 == totalCount)이고 매핑 국가가 1개 이상 있을 때만 바꾼다.
+    부분 응답·중간 실패·총건수 변경은 live 로 인정하지 않고 기존 정상 캐시를 그대로 둔다.
     """
     _state["last_refresh_attempt_at"] = _iso(now)
     _scan_ctx.failure = None
     _scan_ctx.retry_after = None
     try:
-        items = _scan_pages(now, budget)
+        scan = _scan_pages(now, budget)
     except Exception as exc:  # noqa: BLE001 - 외부 호출 방어
         _state["last_refresh_error"] = "K-SURE 조회 예외 (%s)" % type(exc).__name__
         logger.warning("K-SURE refresh exception: %s", type(exc).__name__)
         _start_cooldown("exception", None)
         return False
 
-    failure = getattr(_scan_ctx, "failure", None)
-    if items and _dataset_has_required(items):
+    items = scan["items"]
+    _state["last_scan"] = {
+        "at": _iso(now),
+        "rows_received": len(items),
+        "total_count": scan["total_count"],
+        "complete": scan["complete"],
+        "requests": scan["requests"],
+        "incomplete_reason": scan["incomplete_reason"],
+    }
+    if scan["complete"] and items and _dataset_has_required(items):
         ts = time.time()
-        _dataset_cache["items"] = items
-        _dataset_cache["fetched_at"] = ts
-        _successful_dataset_cache["items"] = items
-        _successful_dataset_cache["fetched_at"] = ts
+        for cache in (_dataset_cache, _successful_dataset_cache):
+            cache["items"] = items
+            cache["fetched_at"] = ts
+            cache["total_count"] = scan["total_count"]
         _state["last_refresh_success_at"] = _iso(ts)
-        # 중간 페이지에서 멈췄더라도 받은 행은 실제 데이터다. 국가별로 행이 없으면
-        # fetch_country_risk 가 {} 를 돌려 그 국가만 mock 으로 표시된다.
-        _state["last_refresh_error"] = (
-            None if not failure else "일부 페이지 조회 실패 (%s) — 받은 행만 사용" % failure
-        )
+        _state["last_refresh_error"] = None
         _state["last_failure_kind"] = None
         _state["cooldown_until"] = 0.0
-        _persist_cache(items, ts)
-        logger.info("K-SURE refresh success (%s items, required countries present)", len(items))
+        _persist_cache(items, ts, scan["total_count"])
+        logger.info("K-SURE refresh success (%s/%s rows in %s requests)",
+                    len(items), scan["total_count"], scan["requests"])
         return True
 
-    if items:
-        # 데이터는 받았지만 필수 국가 누락 -> 이전 캐시 보존, live로 승격하지 않음
-        _state["last_refresh_error"] = "부분 응답 (필수 국가 누락 %s items)" % len(items)
-        logger.warning("K-SURE refresh incomplete: required countries missing (%s items)", len(items))
-        _start_cooldown(failure or "partial", getattr(_scan_ctx, "retry_after", None))
+    if scan["complete"] and items:
+        _state["last_refresh_error"] = "전체 %s건을 받았지만 매핑 국가가 없음 — 기존 캐시 유지" % len(items)
+        logger.warning("K-SURE refresh complete but no mapped country (%s rows)", len(items))
+        _start_cooldown("no_mapped_country", None)
         return False
 
-    _state["last_refresh_error"] = "K-SURE 조회 실패 (%s)" % (failure or "데이터 없음")
-    logger.warning("K-SURE refresh returned no data (%s)", failure or "empty")
-    _start_cooldown(failure or "empty", getattr(_scan_ctx, "retry_after", None))
+    reason = scan["incomplete_reason"] or "empty"
+    if items:
+        _state["last_refresh_error"] = "부분 응답 (%s/%s건, %s) — 기존 캐시 유지" % (
+            len(items), scan["total_count"] if scan["total_count"] is not None else "?", reason)
+        logger.warning("K-SURE refresh incomplete (%s/%s rows, %s); previous cache kept",
+                       len(items), scan["total_count"], reason)
+        kind = _scan_ctx.failure or "partial_response"
+    else:
+        _state["last_refresh_error"] = "K-SURE 조회 실패 (%s)" % reason
+        logger.warning("K-SURE refresh returned no data (%s)", reason)
+        kind = _scan_ctx.failure or reason
+    _start_cooldown(kind, getattr(_scan_ctx, "retry_after", None))
     return False
 
 
@@ -477,6 +596,10 @@ def get_cache_status() -> Dict[str, Any]:
         "last_failure_kind": _state["last_failure_kind"],
         "cooldown_remaining_seconds": max(0, int(float(_state["cooldown_until"] or 0.0) - now)),
         "public_data_mode": mode,
+        # 지금 쓰는 캐시의 건수와 그 캐시가 완전 조회였는지, 마지막 갱신 시도의 건수 검증 결과
+        "rows_cached": len(_successful_dataset_cache["items"] or []) if cache_ready else 0,
+        "cache_total_count": _successful_dataset_cache.get("total_count") if cache_ready else None,
+        "last_scan": dict(_state["last_scan"]) if _state.get("last_scan") else None,
     }
 
 
@@ -497,10 +620,7 @@ def fetch_country_risk(
     if not all_items:
         return {"connected": False, "fallback_reason": meta.get("fallback_reason") or "no_data"}
 
-    country_items = [
-        item for item in all_items
-        if str(item.get("ctryNm", "")).strip() == korean_country_name
-    ]
+    country_items, country_match = _country_rows(all_items, country)
     if not country_items:
         logger.info("K-SURE target country not found in dataset: %s", country)
         return {"connected": False, "fallback_reason": "country_not_in_dataset"}
@@ -518,6 +638,8 @@ def fetch_country_risk(
         "industry_code": selected_item.get("biztypCd"),
         "industry_name": selected_item.get("biztypNm"),
         "industry_match_type": match_type,
+        "industry_match_label": industry_match_label(match_type, selected_item.get("biztypNm")),
+        "country_match_type": country_match,
         "source": "K-SURE",
         "dataset_name": DATASET_NAME,
         "data_status": meta["status"],
@@ -537,6 +659,34 @@ def fetch_country_risk(
         "raw_items_count": len(country_items),
         "scanned_items_count": len(all_items),
     }
+
+
+_INDUSTRY_MATCH_SUFFIX = {
+    "exact_name": "",
+    "code": " (업종 코드 일치)",
+    "partial": " (업종명 부분 일치)",
+}
+
+
+def industry_match_label(match_type: Optional[str], biztyp_nm: Optional[str]) -> str:
+    """화면·PDF·설명 문구에 쓰는 업종 표시. 국가 대표값을 업종 일치처럼 보이게 하지 않는다."""
+    if match_type in _INDUSTRY_MATCH_SUFFIX and biztyp_nm:
+        return "%s%s" % (biztyp_nm, _INDUSTRY_MATCH_SUFFIX[match_type])
+    return "업종 미일치 · 국가 대표 위험지수"
+
+
+def coverage_report(items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """매핑 국가별 존재 여부와 INDUSTRY_MAP 5개 업종의 매칭 방식(값 없이 판정만)."""
+    report: Dict[str, Any] = {}
+    for country in COUNTRY_MAP:
+        rows, how = _country_rows(items, country)
+        industries = {}
+        for entry in INDUSTRY_MAP:
+            target = {"biztypNm": entry["biztypNm"], "biztypCd": entry["biztypCd"]}
+            _, kind = _select_item_for_industry(rows, target) if rows else (None, None)
+            industries[entry["biztypNm"]] = kind
+        report[country] = {"found": bool(rows), "matched_by": how, "rows": len(rows), "industries": industries}
+    return report
 
 
 def _select_item_for_industry(
@@ -593,14 +743,14 @@ def _persistence_path() -> Optional[str]:
     )
 
 
-def _persist_cache(items: List[Dict[str, Any]], ts: float) -> None:
+def _persist_cache(items: List[Dict[str, Any]], ts: float, total_count: Optional[int] = None) -> None:
     path = _persistence_path()
     if not path:
         return
     try:  # 원자적 쓰기 (tmp + rename). 비밀키는 저장하지 않음.
         tmp = "%s.tmp" % path
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"items": items, "fetched_at": ts}, fh, ensure_ascii=False)
+            json.dump({"items": items, "fetched_at": ts, "total_count": total_count}, fh, ensure_ascii=False)
         os.replace(tmp, path)
     except Exception as exc:  # noqa: BLE001
         logger.warning("K-SURE cache persist failed: %s", type(exc).__name__)
@@ -620,9 +770,14 @@ def load_persisted_cache() -> bool:
             return False
         if (time.time() - ts) >= _stale_max_age():
             return False
+        total = data.get("total_count")
+        if not isinstance(total, int) or total != len(items):
+            # 완전 조회였다는 기록이 없는 파일(이전 형식·부분 데이터)은 쓰지 않는다.
+            return False
         # 로드 데이터는 LIVE가 아니라 stale(재사용 가능) 캐시로만 취급
         _successful_dataset_cache["items"] = items
         _successful_dataset_cache["fetched_at"] = ts
+        _successful_dataset_cache["total_count"] = total
         logger.info("K-SURE persisted cache loaded (%s items, stale)", len(items))
         return True
     except Exception as exc:  # noqa: BLE001 - 손상 파일이 기동을 막지 않도록
@@ -681,12 +836,13 @@ def _parse_retry_after(value: Optional[str]) -> Optional[int]:
         return None  # HTTP-date 형식은 지원하지 않고 기본 쿨다운을 쓴다
 
 
-def _request_page_once(api_key: str, page_number: int, timeout: Tuple[float, float]) -> Dict[str, Any]:
+def _request_page_once(api_key: str, page_number: int, timeout: Tuple[float, float],
+                       num_rows: int = 100) -> Dict[str, Any]:
     """HTTP 1회 시도. 성공 시 payload, 실패 시 분류된 _PageFailure 를 던진다."""
     try:
         response = requests.get(
             KSURE_RISK_INDEX_URL,
-            params={"serviceKey": api_key, "pageNo": page_number, "numOfRows": 100, "_type": "json"},
+            params={"serviceKey": api_key, "pageNo": page_number, "numOfRows": num_rows, "_type": "json"},
             timeout=timeout,
         )
     except requests.Timeout:
@@ -743,7 +899,8 @@ def _fetch_ksure_page(api_key: str, page_number: int) -> Dict[str, Any]:
             break
         read_budget = read_to if remaining is None else max(0.2, min(read_to, remaining))
         try:
-            return _request_page_once(api_key, page_number, (connect_to, read_budget))
+            return _request_page_once(api_key, page_number, (connect_to, read_budget),
+                                      num_rows=int(getattr(_scan_ctx, "num_rows", 100) or 100))
         except _PageFailure as failure:
             kind = failure.kind
             _scan_ctx.retry_after = failure.retry_after

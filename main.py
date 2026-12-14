@@ -209,6 +209,10 @@ def readiness() -> Dict[str, Any]:
             "last_error": ks["last_error"],
             "last_failure_kind": ks["last_failure_kind"],
             "cooldown_remaining_seconds": ks["cooldown_remaining_seconds"],
+            # 지금 쓰는 캐시의 행 수·totalCount, 마지막 갱신 시도의 건수 검증(받은 건수·완료 여부·요청 수·미완료 사유)
+            "rows_cached": ks["rows_cached"],
+            "cache_total_count": ks["cache_total_count"],
+            "last_scan": ks["last_scan"],
         },
         "uptime_seconds": _uptime(),
     }
