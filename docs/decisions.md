@@ -109,7 +109,7 @@
   모두 `/api/ready` 상태나 국가별 `data_source`·`provenance` 를 따르게 바꿨다. 헤더 그림의 국가 점수(92·84·78)는 장식용
   고정값이라 "예시 화면 · 실제 분석 결과 아님" 표시를 붙였다. 레이아웃·색 체계는 바꾸지 않았다.
 - 바꾸지 않은 것: 분석 전 안내 배너의 "K-SURE Ready / KOTRA Expandable" 은 기능 구조 설명이라 그대로 두었다.
-  (KOTRA 부분은 3단계 D9 에서 "미연동"으로 바꿨다.)
+  (KOTRA 부분은 3단계 D9 에서 "미연동"으로, "K-SURE Ready" 는 4단계 D10 에서 "K-SURE 키 필요"로 바꿨다.)
 
 ## D9. KOTRA·EXIM 을 화면에서 "미연동"으로 적음 (3단계)
 
@@ -127,4 +127,16 @@
   글자만 바꾸면 데스크톱(1440px) 배치는 그대로다. 대신 375px 폭에서 오른쪽 위 배지 글자가 길어져 줄 중간에서 끊겼으므로,
   배지 글자에 `whitespace-nowrap`, 배지 줄에 `flex-wrap` 을 붙였다(모바일에서 배지가 두 줄로 놓인다). 색·모양은 바꾸지 않았다.
 - **확인**: Playwright 로 키 없음·모의 K-SURE 정상 두 경우를 수정 전후로 찍어 비교했다([verification.md 6절](./verification.md#6-화면-확인-합성)).
-  쓰지 않는 컴포넌트 `LivePublicDataBadge.tsx`(어디서도 import 하지 않음)는 화면에 나오지 않아 고치지 않았다.
+  쓰지 않는 컴포넌트 `LivePublicDataBadge.tsx`(어디서도 import 하지 않음)는 화면에 나오지 않아 고치지 않았다(4단계 D10 에서 삭제).
+
+## D10. K-SURE 검증 범위를 오해할 수 있는 고정 문구 정정 (4단계, 공개 준비)
+
+- **문제**: 상태와 무관하게 고정된 문구가 실제 K-SURE 연동이 확인된 것처럼 읽혔다. 분석 전 배너의 "K-SURE Ready" 배지와
+  "K-SURE 실데이터 연동 지원", 에이전트 단계 설명 "K-SURE API 연동", live 일 때의 "K-SURE 실시간 위험지수 연동 완료"(실제로는 30분 캐시),
+  PDF 의 예시 시장 지표에 붙은 "확인됩니다", 쓰지 않는 컴포넌트의 "K-SURE Risk Index API Connected", API `agent_trace` 의
+  "Public Data Service ready for real mode". 연동 코드는 공모전 제출본부터 있지만, 고도화 이후 실제 API 로 다시 확인하지 않았다.
+- **선택**: 레이아웃·색·배지 개수는 그대로 두고 글자만 바꿨다. 배너는 "K-SURE 위험지수 API: 키·real 모드에서만 실데이터", 배지는
+  "K-SURE 키 필요"(실제 상태는 상단 배지가 `/api/ready` 를 따라 보여 준다). 쓰지 않는 `LivePublicDataBadge.tsx` 는 삭제했다.
+  README 첫머리에 "연동 코드 있음 / 제출 당시 실제 호출 결과 확인 불가 / 고도화 이후 재검증 안 함"을 나눠 적었다.
+- **바꾸지 않은 것**: 실제 상태를 따르는 표시(`K-SURE LIVE`·`Connected · LIVE`·`K-SURE Connected`)는 상태가 live/cached 일 때만 나오므로
+  그대로 두었다. 수상 증빙 원본(`docs/awards/`, `artifacts/`)과 발표 대본 본문도 그대로다. 실제 K-SURE 호출과 유료 LLM 검증은 이번 범위에서 뺐다.

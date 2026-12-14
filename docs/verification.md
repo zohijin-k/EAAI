@@ -15,12 +15,14 @@ python -m pytest -q          # 외부 네트워크 호출 없음. 모의 서버�
 cd frontend && npm run build # tsc -b + vite build
 ```
 
-| 구분 | 원래 커밋 `f583a2f` | 1단계 끝 `ecf3f50` | 2단계 끝 `e8b77ed` | 3단계 끝 |
-|---|---|---|---|---|
-| pytest | 50 passed | 89 passed (3회 반복 모두 통과) [실측] | 99 passed [실측] | 102 passed [실측] |
-| `npm run build` | 성공 | 성공 [실측] | 성공 [실측] | 성공 [실측] |
+| 구분 | 원래 커밋 `f583a2f` | 1단계 끝 `ecf3f50` | 2단계 끝 `e8b77ed` | 3단계 끝 | 4단계(공개 준비) |
+|---|---|---|---|---|---|
+| pytest | 50 passed | 89 passed (3회 반복 모두 통과) [실측] | 99 passed [실측] | 102 passed [실측] | 102 passed, 16.40s [실측] |
+| `npm run build` | 성공 | 성공 [실측] | 성공 [실측] | 성공 [실측] | 성공 [실측] |
 
 2단계 시작 전(`ecf3f50`, 2026-12-14 00:30)에 같은 명령으로 다시 돌려 89 passed·빌드 성공을 확인한 뒤 작업했다.
+4단계(2026-12-14 22:11, load average 2.43 → 3.40): 문구 정정 후 pytest 102 passed(테스트 추가·수정 없음), 빌드 성공,
+`scripts/production_smoke_test.py`(로컬 uvicorn, mock 모드, 외부 호출 없음) 10/10, `scripts/score_grid_snapshot.py` 원래 커밋 대비 420개 입력 중 점수·추천 변화 0건.
 
 추가된 테스트 파일
 
@@ -190,7 +192,7 @@ Playwright(Chromium, `playwright-core` 1.65.2, 저장소 밖 임시 폴더에 �
 | B-ok | 합성 키 + 모의 K-SURE 정상 | K-SURE LIVE | 4개국 K-SURE LIVE | 없음 | 없음 |
 | B-401 | 합성 키 + 모의 K-SURE 401 | K-SURE DEMO DATA | 모두 DEMO DATA | "K-SURE API 응답이 불안정해 위험지수는 데모 데이터로 계산했습니다" | 없음 |
 
-네 경우 모두 "시장규모·성장성·경쟁도·인증 요건은 KOTRA·EXIM 연동 전까지 예시(데모) 값" 안내가 보였고 브라우저 콘솔 오류는 없었다.
+네 경우 모두 "시장규모·성장성·경쟁도·인증 요건은 KOTRA·EXIM 연동 전까지 예시(데모) 값" 안내(2단계 당시 문구, 3단계에서 "미연동"으로 바꿈)가 보였고 브라우저 콘솔 오류는 없었다.
 B-ok 의 모의 서버 호출은 8회(기동 웜업 1회 조회), B-401 은 1회 후 쿨다운이었다.
 처음 확인에서 실제 상태와 무관한 표시가 남아 있어 고쳤다([decisions.md D8](./decisions.md#d8-화면의-남은-고정-연결됨-표시를-실제-상태에-맞춤-2단계)):
 리스크 카드의 고정 `K-SURE API` 배지, 헤더 "Connected with K-SURE", 첫 화면 "Connected Public Data",

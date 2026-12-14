@@ -52,7 +52,7 @@ K-SURE 매핑 국가는 미국·베트남·아랍에미리트·일본 4개다(`k
 | 결과 상단 안내문 | 없음 | 대체 사유에 맞는 문장(예: "K-SURE API 응답이 불안정해 위험지수는 데모 데이터로 계산했습니다") | 추천 국가의 `fallback_reason` |
 | 시장·인증 안내문 | 항상 "시장규모·성장성·경쟁도·인증 요건은 예시(데모) 값입니다(KOTRA·EXIM 미연동)" | 같음 | 고정 |
 | 데이터 출처 패널의 KOTRA·EXIM 카드 | 항상 "미연동 · Demo data" | 같음 | 고정 |
-| 분석 전 배너 | "K-SURE 실데이터 연동 지원 · KOTRA / EXIM 미연동(예시 데이터)" | 같음 | 고정 |
+| 분석 전 배너 | "K-SURE 위험지수 API: 키·real 모드에서만 실데이터 · KOTRA / EXIM 미연동(예시 데이터)", 배지 "K-SURE 키 필요"·"KOTRA · EXIM 미연동" | 같음 | 고정 (4단계에서 "K-SURE 실데이터 연동 지원"·"K-SURE Ready" 를 바꿈) |
 | 국가별 리스크 카드 배지 | `K-SURE LIVE`/`CACHED` | `DEMO DATA` | 국가별 `provenance.country_risk_sources` |
 | 점수 근거 문장·PDF | "K-SURE 위험등급 RIx" | "데모 위험등급 RIx" | 국가별 `data_source` |
 | PDF 공공데이터 표 | 마지막 줄 "Market · Certification: 예시(데모) 값 · KOTRA·EXIM 미연동" | 같음 | 고정 |
@@ -77,7 +77,7 @@ K-SURE 매핑 국가는 미국·베트남·아랍에미리트·일본 4개다(`k
 | 5개 에이전트(Company→Market→Risk→Regulation→Strategy) 순차 분석 | 5개 에이전트 + Score Engine + Reviewer Agent(`agents/`) | 일치 (Reviewer 는 포스터에 없음) |
 | 공공데이터: (KOTRA) 해외시장뉴스 | `kotra_adapter.fetch_market_news` 는 `[]` 반환 | **불일치 — 미연동** |
 | 공공데이터: (KOTRA) 국가정보 | `kotra_adapter.fetch_country_info` 는 `[]` 반환 | **불일치 — 미연동** |
-| 공공데이터: (K-SURE) 국가별 업종별 위험지수 OpenAPI | `ksure_adapter` 가 `riskindex` 호출 | 일치 (실데이터 모드 + 키 + 4개국 조건) |
+| 공공데이터: (K-SURE) 국가별 업종별 위험지수 OpenAPI | `ksure_adapter` 가 `riskindex` 호출 | 일치 (실데이터 모드 + 키 + 4개국 조건). 연동 코드는 제출본부터 있음. 제출 당시 실제 응답 기록은 저장소에 없고, 2026-12 고도화 이후 실제 API 재검증은 하지 않음(모의 서버로만 시험) |
 | 타 기관 데이터: OpenAI GPT API | OpenAI Python SDK 로 OpenRouter 를 호출, 기본 모델 `openai/gpt-4o-mini`, 기본값 `AI_MODE=mock` | 부분 일치 (OpenRouter 경유, 기본 꺼짐) |
 | 자체 Multi-Agent 분석 엔진 | `agents/`, `services/score_engine.py` | 일치 |
 | Market Agent: 목표 시장의 시장성과 성장성 분석 | 산식은 있으나 입력은 고정 예시 표 | 부분 일치 (데이터는 예시) |
