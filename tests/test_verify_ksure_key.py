@@ -122,6 +122,19 @@ def test_full_1994_rows_in_two_calls_with_country_and_industry_coverage(server, 
         assert "candidates_in_dataset" not in entry and "industries_in_dataset" not in entry
     assert report["offline_pipeline"]["risk_status_counts"] == {"live": 4}
     assert {c["industry_match_type"] for c in report["offline_pipeline"]["per_country"]} == {"exact_name"}
+    ready = report["ready_after_scan"]
+    assert ready["state"] == "live" and ready["rows_cached"] == ready["cache_total_count"] == 1994
+    assert ready["last_scan"]["complete"] is True
+    # 받은 캐시는 부분 응답·조회 실패에 덮어써지지 않는다 (확인 중 외부 호출 0회, 실패 경로는 네트워크 전에 막힘)
+    guard = report["cache_protection"]
+    for case in ("partial_response", "upstream_failure"):
+        assert guard[case]["refresh_accepted"] is False and guard[case]["cache_kept"] is True, case
+        assert guard[case]["state_after"] == "live" and guard[case]["rows_cached_after"] == 1994, case
+    assert guard["partial_response"]["incomplete_reason"] == "count_mismatch"
+    assert guard["upstream_calls_during_check"] == 0 and guard["blocked_calls_during_check"] == 1
+    assert server.calls == 2
+    assert report["ready_after_protection_check"]["rows_cached"] == 1994
+    assert report["ready_after_protection_check"]["last_scan"]["complete"] is False
     _no_secret_or_values_in(text)
     _no_secret_or_values_in(capsys.readouterr().out)
 
@@ -205,3 +218,21 @@ def test_more_than_two_calls_is_rejected(server):
         verify_ksure_key.main(["--yes", "--max-calls", "3", "--base-url", server.url])
     assert exc.value.code == 2
     assert server.calls == 0
+
+
+def test_serve_port_keeps_data_in_memory_and_blocks_network(server, tmp_path, monkeypatch):
+    import uvicorn
+
+    seen = {}
+
+    def fake_run(app, host, port, **_kw):
+        seen.update(host=host, port=port, state=ka.get_cache_status()["state"])
+        with pytest.raises(verify_ksure_key.CallBudgetExceeded):
+            requests.get(server.url, params={"pageNo": 1}, timeout=1)  # 앱의 추가 호출도 네트워크 전에 막힌다
+
+    monkeypatch.setattr(uvicorn, "run", fake_run)
+    rc, _, _ = _run(server, tmp_path, "--serve-port", "8765")
+    assert rc == 0
+    assert seen == {"host": "127.0.0.1", "port": 8765, "state": "live"}
+    assert server.calls == 2
+

@@ -15,6 +15,8 @@
     이 스크립트는 KSURE_MAX_PAGES=--max-calls, KSURE_MAX_RETRIES=0 으로 실행하고, requests.get 자체에도
     호출 수 상한을 걸어 자동 재시도·숨은 추가 호출을 포함해 --max-calls(기본·최대 2)를 넘지 못하게 한다.
     조회가 끝나면 상한을 '이미 쓴 횟수'로 낮춘 뒤 분석 파이프라인을 돌린다(추가 호출 0회 강제).
+    이어서 받은 실데이터 캐시가 부분 응답·조회 실패에 덮어써지지 않는지 네트워크 없이 확인한다(cache_protection).
+    --serve-port 를 주면 받은 데이터를 메모리에 둔 채 로컬 앱을 띄운다(화면 확인용, 외부 호출 0회 강제).
 
 무엇을 남기나 (값이 아니라 판정만)
     - 호출별 HTTP 상태, resultCode, 요청 numOfRows, 받은 행 수, totalCount, 걸린 시간
@@ -22,6 +24,7 @@
     - 매핑 4개국 각각의 존재 여부·매칭 방식(name/code), 국가별 5개 업종 매칭 방식
     - 데이터에 없는 매핑 국가가 있으면: 이름·코드가 비슷한 국가 후보(ctryNm/ctryCd 만, 위험지수 없음)
     - 업종이 안 맞는 국가가 있으면: 그 국가의 업종명·업종코드 목록(위험지수 없음)
+    - /api/ready 의 건수·완료 표시(ready_after_scan), 캐시 보호 확인 결과(cache_protection)
     응답 행 원본·위험지수 값·키는 화면·결과 파일 어디에도 쓰지 않는다. 출력 직전에 키 문자열을 다시 검사한다.
 
 종료 코드: 0 = 전체 조회 완료 + 캐시 반영 / 1 = 호출했지만 완료하지 못함(calls[].failure_kind,
@@ -199,6 +202,50 @@ def _offline_pipeline_check(ka):
     }
 
 
+def _ready_snapshot():
+    """/api/ready 의 K-SURE 블록(외부 호출 없음)에서 건수·완료 표시만."""
+    import main as app_main
+    k = app_main.readiness()["ksure"]
+    return {x: k.get(x) for x in ("state", "rows_cached", "cache_total_count", "last_scan", "last_error")}
+
+
+def _after_refresh(ka, accepted, kept_items):
+    status = ka.get_cache_status()
+    return {
+        "refresh_accepted": bool(accepted),
+        "incomplete_reason": (status.get("last_scan") or {}).get("incomplete_reason"),
+        "cache_kept": ka._successful_dataset_cache["items"] is kept_items and ka._dataset_cache["items"] is kept_items,
+        "state_after": status["state"],
+        "rows_cached_after": status["rows_cached"],
+    }
+
+
+def _cache_protection_check(ka, rows, total, record):
+    """받은 실데이터 캐시가 부분 응답·조회 실패에 덮어써지지 않는지 확인한다. 외부 호출 0회.
+
+    - partial_response: 페이지 조회 함수를 바꿔 받은 행의 3/4 만(totalCount 는 그대로) 돌려준다(네트워크 없음).
+    - upstream_failure: 운영 경로 그대로 갱신을 시도하되, 호출 카운터가 네트워크에 나가기 전에 막는다.
+    """
+    kept = ka._successful_dataset_cache["items"]
+    calls_before, blocked_before = len(record["calls"]), record["blocked"]
+    original = ka._fetch_ksure_page
+
+    def partial(api_key, page_number):  # noqa: ARG001 - 운영 함수와 같은 인자
+        items = rows[: len(rows) * 3 // 4] if page_number == 1 else []
+        return {"response": {"header": {"resultCode": "0"},
+                             "body": {"items": {"item": items}, "totalCount": total}}}
+
+    try:
+        ka._fetch_ksure_page = partial
+        result = {"partial_response": _after_refresh(ka, ka._do_live_fetch_core(time.time()), kept)}
+    finally:
+        ka._fetch_ksure_page = original
+    result["upstream_failure"] = _after_refresh(ka, ka._do_live_fetch_core(time.time()), kept)
+    result["upstream_calls_during_check"] = len(record["calls"]) - calls_before
+    result["blocked_calls_during_check"] = record["blocked"] - blocked_before
+    return result
+
+
 def _count(values):
     out = {}
     for v in values:
@@ -215,6 +262,9 @@ def main(argv=None) -> int:
                         help="외부 호출 상한 (기본·최대 2, 재시도 포함)")
     parser.add_argument("--json", dest="json_path", help="결과 파일 (상태·건수·매칭 판정만)")
     parser.add_argument("--base-url", help="시험용: 모의 서버 주소로 바꿀 때만 사용")
+    parser.add_argument("--serve-port", type=int,
+                        help="확인이 끝나면 받은 데이터(메모리에만 둠)로 로컬 앱을 127.0.0.1:이 포트에 띄운다. "
+                             "외부 호출은 0회로 막힌다. 화면 확인용, Ctrl+C 로 종료")
     args = parser.parse_args(argv)
 
     key = _load_key()
@@ -313,17 +363,29 @@ def main(argv=None) -> int:
                                                      len(coverage))
         report["coverage"] = coverage
     if cached:
+        report["ready_after_scan"] = _ready_snapshot()
         try:
             report["offline_pipeline"] = _offline_pipeline_check(ka)
         except CallBudgetExceeded:
             report["offline_pipeline"] = {"error": "파이프라인이 추가 외부 호출을 시도해 중단함"}
+        report["blocked_extra_calls"] = record["blocked"]  # 조회·파이프라인 중 막힌 호출(0 이어야 함)
+        report["cache_protection"] = _cache_protection_check(ka, rows, scan["total_count"], record)
+        report["ready_after_protection_check"] = _ready_snapshot()
+    else:
+        report["blocked_extra_calls"] = record["blocked"]
     report["upstream_calls_made"] = len(record["calls"])
-    report["blocked_extra_calls"] = record["blocked"]
 
     emit(report)
     if args.json_path:
         with open(args.json_path, "w", encoding="utf-8") as fh:
             fh.write(_guard(json.dumps(report, ensure_ascii=False, indent=2), key))
+    if args.serve_port and cached:
+        # 받은 행은 이 프로세스 메모리에만 있다. 카운터 상한이 이미 쓴 횟수라 앱의 갱신 시도도 네트워크에 나가지 않는다.
+        import uvicorn
+        import main as app_main
+        sys.stderr.write("serving cached K-SURE data on http://127.0.0.1:%d (external calls blocked)\n" % args.serve_port)
+        sys.stderr.flush()
+        uvicorn.run(app_main.app, host="127.0.0.1", port=args.serve_port, log_level="warning")
     return 0 if cached else 1
 
 

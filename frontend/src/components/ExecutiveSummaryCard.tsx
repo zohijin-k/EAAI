@@ -23,11 +23,13 @@ export function ExecutiveSummaryCard({
   country,
   form,
   certCount,
+  aiLabel = "AI 문장: 결정적 템플릿(AI_MODE=mock, LLM 미호출)",
 }: {
   summary: string;
   country: CountryScore;
   form: AnalyzeExportRequest;
   certCount: number;
+  aiLabel?: string;
 }) {
   const readiness = estimateReadiness(form);
   const riskLabel = country.risk_index ?? "—";
@@ -41,7 +43,7 @@ export function ExecutiveSummaryCard({
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-gradient text-lg shadow-sm">🤖</span>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-accent-500">Executive Brief</p>
-              <p className="text-xs text-slate-400">AI Generated · Multi-Agent Synthesis</p>
+              <p className="text-xs text-slate-400">{aiLabel}</p>
             </div>
           </div>
           <p className="text-[18px] font-extrabold leading-8 tracking-tight text-navy-950">
