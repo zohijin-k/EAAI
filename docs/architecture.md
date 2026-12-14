@@ -43,7 +43,7 @@ main.py (FastAPI)
 | `risk_summary[].exchange_risk` 등 세부 위험 | mock 이면 고정 표, K-SURE 연결 시에는 `overall_risk` 만 RI 에서 유도하고 나머지는 기본값 `Medium` | 예시값 |
 | `executive_summary`, `strategy`, `roadmap` | `AI_MODE=mock`: 결정적 템플릿 / `real`: LLM(근거 검사 후) | `provenance.ai_generated_fields` |
 
-K-SURE 매핑 국가는 미국·베트남·아랍에미리트·일본 4개다(`ksure_adapter.COUNTRY_NAME_MAP`). 독일 등 다른 국가는
+K-SURE 매핑 국가는 미국·베트남·아랍에미리트·일본 4개다(`ksure_adapter.COUNTRY_MAP`, 실제 응답에서 확인한 이름·코드만). 독일 등 다른 국가는
 실데이터 모드에서도 `fallback_reason=country_not_mapped` 로 예시 위험값을 쓴다. 따라서 한 응답의 순위표에
 실데이터 위험지수 국가와 예시 위험값 국가가 섞일 수 있고, `country_scores[].data_source` 와
 `provenance.country_risk_sources` 가 국가별로 이를 구분한다.
@@ -72,16 +72,18 @@ get_dataset()
  └─ 캐시 없음(cold)
       ├─ 다른 갱신 진행 중 ─────────────────► mock(refresh_in_progress), 기다리지 않음
       └─ 리더 요청이 직접 조회(콜드 예산 기본 15초)
-           ├─ 성공: 필수 국가 1개 이상 포함 ──► live, 캐시·지문(SHA-256) 저장
+           ├─ 성공: 받은 건수 == totalCount, 필수 국가 1개 이상 ─► live, 캐시·지문(SHA-256) 저장
+           ├─ 부분 응답(건수 불일치·중간 실패·총건수 변경) ─► 캐시 그대로(기존 정상 캐시 유지) + 쿨다운
            └─ 실패: 쿨다운 시작(기본 60초, 429 의 Retry-After 가 길면 그 값) ─► mock(cold_fetch_failed)
 
-_scan_pages(): 페이지 100행씩, 필수 4개국을 다 찾으면 조기 종료, 실패한 페이지에서 스캔 중단
+_scan_pages(): numOfRows=1000 → totalCount+여유로 1~2회에 전체 수신. 서버가 행 수를 제한하면 그 크기로 나누되
+               KSURE_MAX_PAGES(요청 수 상한)를 넘으면 보내지 않음. 국가를 찾아도 멈추지 않음, 실패하면 중단
 _fetch_ksure_page(): timeout/연결 오류/5xx 만 재시도(기본 2회), 401·403·429·resultCode 22·XML 응답은 즉시 포기,
                      스캔 마감 시각 안에서만 재시도하고 read timeout 도 남은 시간으로 줄인다
 ```
 
 상태는 `/api/ready` 의 `ksure` 블록(`state`, `cache_age_seconds`, `last_success_at`, `last_error`,
-`last_failure_kind`, `cooldown_remaining_seconds`)과 분석 응답의 `data_sources[0]`(`data_status`, `fetched_at`,
+`last_failure_kind`, `cooldown_remaining_seconds`, `rows_cached`, `cache_total_count`, `last_scan`)과 분석 응답의 `data_sources[0]`(`data_status`, `fetched_at`,
 `cache_age_seconds`, `is_stale`, `fallback_reason`)로 확인한다. 시각은 타임존 오프셋이 붙은 ISO-8601 이다.
 
 캐시는 프로세스 메모리에 있다. 그래서 워커 1개를 전제로 하고(`Dockerfile`, `Procfile`, `render.yaml` 모두

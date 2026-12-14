@@ -11,9 +11,9 @@
 | 데이터셋 | 한국무역보험공사_국가별 업종별 위험지수 (공공데이터포털 오픈API, 데이터 ID 15132755) | [포털 페이지](https://www.data.go.kr/data/15132755/openapi.do) |
 | 제공기관 / 담당부서 | 한국무역보험공사 / AI디지털총괄실 | 같은 페이지 |
 | 호출 주소 | `https://apis.data.go.kr/B552696/ksight/riskindex` (오퍼레이션 `riskindex`) | `services/adapters/ksure_adapter.py:13`, 포털 명세 |
-| 요청 변수 | `serviceKey`, `pageNo`, `numOfRows`(필수). 코드는 `numOfRows=100`, `_type=json` 을 함께 보낸다 | `ksure_adapter.py:684-691` |
+| 요청 변수 | `serviceKey`, `pageNo`, `numOfRows`(필수). 코드는 `_type=json` 을 함께 보내고, `numOfRows` 는 1회차 1000, 이후 `totalCount`+여유로 정한다(아래) | `ksure_adapter._request_page_once`, `_scan_pages` |
 | 응답 필드(포털 명세) | `riskIdx`(정수, 리스크인덱스), `ctryCd`, `ctryNm`, `biztypCd`, `biztypNm`, `totalCount` 등. **기준일(기준년월) 필드는 명세에 없다** | 포털 명세 |
-| 코드가 쓰는 필드 | `ctryNm`(국가 매칭), `biztypNm`·`biztypCd`(업종 매칭), `riskIdx`(점수). `ctryCd` 는 응답에 그대로 싣기만 한다 | `ksure_adapter.py:484-575` |
+| 코드가 쓰는 필드 | `ctryNm`·`ctryCd`(국가 매칭, 실제 응답에서 확인한 이름·코드만), `biztypNm`·`biztypCd`(업종 매칭: 이름 → KSIC 코드 → 부분 일치 → 국가 대표값), `riskIdx`(점수), `totalCount`(완전 조회 판정) | `ksure_adapter.COUNTRY_MAP`, `_select_item_for_industry`, `_scan_pages` |
 | 이용허락범위 | "이용허락범위 제한 없음" (공공누리 유형 표기 없음), 비용 무료 | 포털 페이지(2026-12-14 조회) |
 | 출처 표시 의무 | 포털 정책상 출처표시 조건은 공공누리 유형(제1~4유형)에 따라 붙는다. 이 데이터셋에는 유형 표기가 없어 명시된 출처표시 의무는 확인되지 않았다. 앱은 응답·화면에 데이터셋 이름을 계속 표시한다 | [포털 이용허락 정책](https://www.data.go.kr/ugs/selectPortalPolicyView.do) |
 | 트래픽 | 개발계정 5,000 (포털 표기에 단위 없음, 포털 관례상 일일 호출 수), 운영계정은 활용사례 등록 시 신청하면 증가 가능 | 포털 페이지 |
@@ -23,9 +23,13 @@
 같은 기관의 파일데이터 "국가별 업종별 위험지수(RISK INDEX)"(데이터 ID 15143291, CSV, `기준년월` 열 포함)도
 있지만 이 저장소는 사용하지 않는다.
 
-한 번의 전체 조회는 100행씩 최대 10페이지(`KSURE_MAX_PAGES`)다. 매핑 4개국을 모두 찾으면 그 페이지에서 멈춘다.
+한 번의 전체 조회는 `numOfRows`·`totalCount` 로 데이터셋 전체를 받는다. 처음에는 1000행을 요청하고, `totalCount` 가 더 크면
+`totalCount`+여유(10%, 최소 100행)로 한 번 더 요청한다. 한 번 완전히 받은 뒤에는 직전 총건수+여유로 1회에 받는다.
+받은 건수가 `totalCount` 와 같을 때만 캐시에 넣는다(부분 응답이면 기존 캐시 유지). 2026-12-15 실제 데이터는 1,994행,
+서로 다른 국가 161개였고 요청 2회(1000 → 2193)로 모두 받았다 [실제 API, verification.md 10절].
 조회 결과는 30분 동안 캐시하고(최대 24시간 stale 재사용), 실패하면 60초 동안 다시 묻지 않는다. 그래서 개발계정
-5,000건 한도에서 정상 운영 시 호출량은 대략 "30분마다 최대 10회"(하루 최대 약 480회)다 **[추정 — 코드 설정값 기준 계산]**.
+5,000건 한도에서 정상 운영 시 호출량은 대략 "30분마다 1회(처음·총건수가 여유보다 많이 늘었을 때 2회)", 하루 약 48~96회다
+**[추정 — 코드 설정값 기준 계산]**.
 
 ## 2. 응답 항목별 출처와 대체 조건
 
@@ -39,7 +43,7 @@
 | 환율 | 없음 (EXIM 어댑터 자리표시자) | `_get_mock_exchange_data` (`public_data_service.py:425`) | **항상 예시** |
 | 요약·전략·로드맵 문장 | `AI_MODE=real` + 키: OpenRouter LLM(근거 검사 후) | 결정적 템플릿 | `AI_MODE=mock`(기본), 키 없음, 호출 실패·형식 오류 |
 
-K-SURE 매핑 국가는 미국·베트남·아랍에미리트·일본 4개다(`ksure_adapter.py:17`). 독일이나 사용자가 고른 다른
+K-SURE 매핑 국가는 미국·베트남·아랍에미리트·일본 4개다(`ksure_adapter.COUNTRY_MAP`). 실제 응답의 표기는 `미국`·`베트남`·`일본`, 아랍에미리트는 `아랍에미리트 연합`(코드 `AE`)이다. 독일이나 사용자가 고른 다른
 국가는 실데이터 모드에서도 예시 위험값을 쓴다. 한 응답 안에 실데이터 국가와 예시 국가가 섞일 수 있고,
 `country_scores[].data_source`, `provenance.country_risk_sources[]` 가 국가별로 구분한다.
 

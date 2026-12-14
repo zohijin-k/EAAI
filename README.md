@@ -11,7 +11,7 @@ LLM(OpenRouter)이 작성합니다. 개인 프로젝트로 기획·설계·개�
 |---|---|
 | K-SURE 위험지수 API 연동 코드 | **있음.** 공모전 제출본(`v1.0.0`)부터 실제 엔드포인트를 호출하는 코드가 있었고, 2026-12 고도화에서 장애 대응·캐시를 보강했습니다 |
 | 제출 당시 실제 API 호출 결과 | **확인 불가.** 저장소에 실제 응답 기록이 없고, 제출 당시 화면 캡처 두 장은 모두 K-SURE 예시(DEMO/MOCK) 상태입니다 |
-| 고도화 이후 실제 K-SURE API 재검증 | **하지 않음** [미검증]. 공식 명세와 로컬 모의 서버(합성 응답)로만 시험했습니다. 실제 호출 확인은 이후에 따로 진행합니다 |
+| 고도화 이후 실제 K-SURE API 확인 | **함 (2026-12-15, 실제 호출 4회)** [실제 API]. 전체 1,994행을 2회 호출로 모두 받았고(`totalCount` 와 일치), 미국·베트남·일본은 5개 업종 모두 업종명 또는 업종 코드로 맞았습니다. UAE 는 데이터 표기(`아랍에미리트 연합`, `AE`)가 매핑표와 달라 빠져 있었고, 확인한 표기로 고쳤습니다. **이 수정 뒤의 실제 재호출은 하지 않았습니다** [미검증]. 자세한 내용은 [docs/verification.md 10절](./docs/verification.md#10-실제-k-sure-api-확인-2026-12-15-실제-api) |
 | 실제 LLM(유료) 호출 검증 | **하지 않음** [미검증]. 기본값은 `AI_MODE=mock`(결정적 템플릿)입니다 |
 | KOTRA·한국수출입은행(EXIM) | **미연동.** 어댑터는 빈 값을 돌려주는 자리표시자이고, 시장·인증·환율 값은 코드 안의 예시 데이터입니다 |
 | 운영 웹 데모 | **공개 보류.** 백엔드를 다시 배포하고 검증한 뒤 공개합니다 |
@@ -28,7 +28,7 @@ KOTRA·EXIM 을 실시간 연동한 서비스로 소개하지 않습니다. 실�
 
 <img src="./docs/screenshots/analysis-result-desktop.png" width="640" alt="예시 데이터로 실행한 현재 분석 결과 데스크톱 화면. 추천 국가 Vietnam 75점, K-SURE DEMO 배지, 예시 데이터 안내 문구"> <img src="./docs/screenshots/analysis-result-mobile.png" width="200" alt="같은 분석 결과의 모바일 화면">
 
-<sub>2026-12-15 `portfolio/hardening` 빌드를 로컬에서 `AI_MODE=mock`, `PUBLIC_DATA_MODE=mock`(키 없음)으로 실행해 캡처했습니다. 입력은 Jeonbuk·food·kimchi·소기업·수출 경험 없음·United States입니다. 위험등급은 예시 값이고(K-SURE DEMO), 시장 지표는 KOTRA·EXIM 미연동이라 예시 값입니다. 캡처 중 외부 요청은 0건이었습니다. 실제 K-SURE 응답으로 찍은 화면이 아닙니다.</sub>
+<sub>2026-12-15 `portfolio/hardening` 빌드(K-SURE 전체 조회 수정 후)를 로컬에서 `AI_MODE=mock`, `PUBLIC_DATA_MODE=mock`(키 없음)으로 실행해 캡처했습니다. 입력은 Jeonbuk·food·kimchi·소기업·수출 경험 없음·United States입니다. 위험등급은 예시 값이고(K-SURE DEMO), 시장 지표는 KOTRA·EXIM 미연동이라 예시 값입니다. 캡처 중 외부 요청은 0건이었습니다. 실제 K-SURE 응답으로 찍은 화면이 아닙니다. 업종이 맞지 않아 국가 대표 위험지수를 쓸 때의 표시는 [verification.md 10-3](./docs/verification.md#10-3-모의-서버-확인-합성)(합성 데이터 화면)에 있습니다.</sub>
 
 ---
 
@@ -88,8 +88,8 @@ KOTRA·EXIM 어댑터는 빈 값을 돌려주는 자리표시자**입니다. git
 | 외부 API 장애 대응 | connect/read 타임아웃, 재시도, 조회 시간 예산 | 실패 분류(timeout·연결·5xx 만 재시도, 401·429·한도초과·형식 오류는 즉시 중단), 실패 후 쿨다운(429 는 Retry-After 준수), 재시도 안에서도 시간 예산 준수. 장애 중에도 분석은 200 으로 끝나고 예시 데이터임을 표시 | `tests/test_ksure_resilience.py`, `scripts/bench_resilience.py` [합성] |
 | 불필요한 요청 감소 | single-flight(동시에 하나만 조회), 후보 국가들이 데이터셋 조회를 공유, 캐시 적중 시 외부 호출 0회 | 실패한 뒤 같은 API 를 반복해서 부르지 않음(장애 중 두 번째 요청 추가 호출 0회) | 모의 장애에서 HTTP 500 시 첫 요청 외부 호출 119회 → 3회 (아래 결과표) [합성] |
 | 데이터 출처·분석 근거 검증 | K-SURE `live`/`cached`/`mock` 상태 표시 | 국가별 대체 사유(`fallback_reason`), 입력 해시·데이터셋 지문(`services/provenance.py`), 상태를 따르는 화면 표시, LLM 문장의 근거 검사(입력에 없는 숫자·후보 밖 국가·추천 국가 누락 → 위반 필드만 결정적 문장으로 복원, `services/ai_grounding.py`) | `tests/test_data_provenance.py`, `tests/test_ai_grounding.py` [합성] |
-| JSON 스키마·오류 처리 | LLM 응답 strict JSON Schema(Structured Outputs), 형식 검증과 필드 단위 대체, Pydantic 요청·응답 스키마(`schemas.py`) | K-SURE 응답의 resultCode·XML 오류 본문·빈 데이터·필수 국가 누락을 실패 종류로 구분 | `tests/test_openai_agents.py`, `tests/test_ksure_resilience.py` [합성] |
-| 캐싱·호출 제한 관리 | 30분 TTL + 최대 24시간 stale 캐시(stale-while-revalidate), per-IP 분당 제한(429), 동시 분석 수 제한, 요청 타임아웃(503) | 캐시 효과 측정, 프록시 뒤 IP별 제한 조건(`FORWARDED_ALLOW_IPS`) 고정. 개발계정 트래픽 5,000 대비 정상 운영 조회량은 하루 최대 약 480회로 추정 | `tests/test_ksure_cache.py`, `tests/test_forwarded_ips.py`, `scripts/bench_cache.py` [합성], 조회량은 설정값 계산 [추정] |
+| JSON 스키마·오류 처리 | LLM 응답 strict JSON Schema(Structured Outputs), 형식 검증과 필드 단위 대체, Pydantic 요청·응답 스키마(`schemas.py`) | K-SURE 응답의 resultCode·XML 오류 본문·빈 데이터·필수 국가 누락을 실패 종류로 구분. `numOfRows`·`totalCount` 로 전체를 1~2회에 받고, 받은 건수가 `totalCount` 와 다르면(부분 응답) 기존 정상 캐시를 유지 | `tests/test_openai_agents.py`, `tests/test_ksure_resilience.py`, `tests/test_ksure_full_scan.py` [합성], 실제 1,994행 조회 [실제 API] |
+| 캐싱·호출 제한 관리 | 30분 TTL + 최대 24시간 stale 캐시(stale-while-revalidate), per-IP 분당 제한(429), 동시 분석 수 제한, 요청 타임아웃(503) | 캐시 효과 측정, 프록시 뒤 IP별 제한 조건(`FORWARDED_ALLOW_IPS`) 고정. 개발계정 트래픽 5,000 대비 정상 운영 조회량은 하루 약 48~96회로 추정 | `tests/test_ksure_cache.py`, `tests/test_forwarded_ips.py`, `scripts/bench_cache.py` [합성], 조회량은 설정값 계산 [추정] |
 
 ## 기술 스택
 
@@ -128,15 +128,15 @@ cd frontend && npm ci && cp .env.example .env && npm run dev   # http://127.0.0.
 ```bash
 # .env 에 KSURE_API_KEY=<공공데이터포털 일반 인증키>, 앱을 실데이터로 띄우려면 PUBLIC_DATA_MODE=real 도
 python scripts/verify_ksure_key.py --dry-run   # 외부 호출 0회: 키가 읽히는지(값은 출력 안 함)와 호출 계획
-python scripts/verify_ksure_key.py --yes --json ksure_check.json   # 실제 호출 최대 2회
+python scripts/verify_ksure_key.py --yes --json /저장소_밖/ksure_check.json   # 실제 호출 최대 2회(재시도 포함)
 ```
 
-결과 파일에는 상태 코드·건수·필드 존재 여부만 남습니다. 성공·키 오류·한도 초과·형식 불일치별 해석과 이용 조건(개발계정
+스크립트는 운영 조회 함수를 그대로 쓰며, 결과 파일에는 상태 코드·건수·조회 완료 여부·국가/업종 매칭 판정만 남습니다(위험지수 값·응답 원본·키 없음). 성공·키 오류·한도 초과·형식 불일치별 해석과 이용 조건(개발계정
 트래픽 5,000, 이용허락범위 제한 없음)은 [docs/verification.md 8절](./docs/verification.md#8-실제-k-sure-키를-넣었을-때의-최소-호출-확인-절차-scriptsverify_ksure_keypy)에 있습니다.
 
 주요 환경변수는 [.env.example](./.env.example) 에 기본값과 함께 정리되어 있습니다
 (`PUBLIC_DATA_MODE`, `KSURE_API_KEY`, `AI_MODE`, `OPENAI_API_KEY`, `KSURE_*_TIMEOUT_SECONDS`,
-`KSURE_FAILURE_COOLDOWN_SECONDS`, `ANALYZE_TIMEOUT_SECONDS`, `RATE_LIMIT_PER_MINUTE`, `ALLOWED_ORIGINS` 등).
+`KSURE_PAGE_SIZE`·`KSURE_MAX_ROWS_PER_REQUEST`·`KSURE_MAX_PAGES`(전체 조회 요청 크기·상한), `KSURE_FAILURE_COOLDOWN_SECONDS`, `ANALYZE_TIMEOUT_SECONDS`, `RATE_LIMIT_PER_MINUTE`, `ALLOWED_ORIGINS` 등).
 
 ## 테스트와 검증
 
@@ -151,19 +151,19 @@ python scripts/verify_ksure_key.py --dry-run          # K-SURE 키 확인 절차
 ```
 
 - 장애·캐시 측정은 `scripts/mock_ksure_server.py`(로컬 모의 K-SURE, 합성 데이터)를 상대로 합니다.
-  실제 K-SURE·OpenRouter 기준 수치는 측정하지 않았습니다. 측정 조건(주입한 실패·지연, 타임아웃 설정, 요청 수,
+  실제 K-SURE 로는 키·응답 형식·전체 건수·국가/업종 매칭만 확인했고(호출 4회), 장애·캐시 수치는 실제 K-SURE·OpenRouter 기준으로 측정하지 않았습니다. 측정 조건(주입한 실패·지연, 타임아웃 설정, 요청 수,
   실행 환경)과 요약 원자료는 [docs/verification.md](./docs/verification.md)와 [docs/benchmarks/](./docs/benchmarks/)에 있습니다.
 - 결과 요약(이 저장소에서 실행한 값):
 
 | 항목 | 결과 | 구분 |
 |---|---|---|
-| 백엔드 테스트 | 50개 통과(원래 커밋) → 102개 통과 | 실측 |
-| 캐시: 20회 요청의 외부 호출 / 응답 중앙값 (페이지당 150ms 지연 주입) | 캐시 없음 160회·1.25초 → 캐시 8회·2.6ms | 합성 |
+| 백엔드 테스트 | 50개 통과(원래 커밋) → 131개 통과 | 실측 |
+| 캐시: 20회 요청의 외부 호출 / 응답 중앙값 (요청당 150ms 지연 주입, 2026-12-15 현재 코드) | 캐시 없음 20회·173ms → 캐시 1회·3.2ms | 합성 |
 | K-SURE 401·한도초과·XML 오류 시 요청 1건당 외부 호출 | 최대 40회 → 1회 | 합성 |
 | K-SURE 장애 시 첫 요청 (축소 타임아웃) | 무응답·500·429·401: 8초 후 503 → 무응답 2.5초·500 1.5초·429/401 0.05초 미만에 200(예시 데이터 표시) | 합성 |
 | K-SURE 무응답 시 첫 요청 (저장소 기본 설정) | 60초 후 503 → 15초에 200(예시 데이터 표시) | 합성 |
 | K-SURE HTTP 500 시 첫 요청의 외부 호출 (저장소 기본 설정) | 119회(60초 후 503) → 3회(1.5초에 200, 예시 데이터 표시) | 합성 |
-| 실제 K-SURE API 응답(키 유효성·응답 형식·전체 건수) | 확인 스크립트만 준비 | 미검증(고도화 이후 실제 호출 안 함) |
+| 실제 K-SURE API 응답(키 유효성·응답 형식·전체 건수) | HTTP 200, resultCode `"0"`, 1,994행 중 1,994행 수신(요청 2회, 각 0.7초), 매핑 4개국 중 3개국 확인 → UAE 표기 수정(수정 후 재호출 안 함) | 실제 API |
 | 실제 LLM 반복 호출 일관성 | 스크립트만 준비 | 미검증(키 없음·유료 호출 미승인) |
 
 "합성" 수치는 로컬 모의 K-SURE 서버가 일부러 실패 응답을 돌려주게 해서 잰 값입니다. **실제 운영 환경에서 얻은 성과가 아닙니다.**
@@ -180,10 +180,11 @@ python scripts/verify_ksure_key.py --dry-run          # K-SURE 키 확인 절차
 - 캐시·요청 제한은 프로세스 메모리 기반이라 워커 1개를 전제로 합니다. 분석 이력은 서버에 저장하지 않습니다
   (검토 결과는 [docs/decisions.md](./docs/decisions.md#d5-데이터분석-이력-저장-이번에는-구현하지-않음-검토-결과)).
 - LLM 근거 검사는 규칙 기반이라 숫자·국가명이 없는 사실 왜곡은 잡지 못합니다.
-- 2026-12 고도화 이후 실제 K-SURE API 응답으로 재검증하지 않았습니다(제출 당시의 실제 호출 기록도 저장소에 없습니다).
+- 실제 K-SURE 확인은 2026-12-15 의 호출 4회뿐입니다(제출 당시의 실제 호출 기록은 저장소에 없습니다).
+  UAE 매핑을 실제 표기로 고친 뒤에는 실제로 다시 호출하지 않아, UAE 의 업종 매칭은 실제 응답으로 확인하지 못했습니다.
   장애·캐시 수치는 모두 로컬 모의 서버 기준입니다.
-- 한 번의 조회는 100행씩 최대 10페이지(1,000행)입니다. 실제 데이터셋 전체 건수와 4개국이 그 안에 있는지는
-  키가 없어 확인하지 못했습니다(`scripts/verify_ksure_key.py` 로 확인 가능).
+- 업종은 이름이 같으면 그 이름, KSIC 코드만 같으면 "(업종 코드 일치)", 해당 업종 행이 없으면 "업종 미일치 · 국가 대표 위험지수"로
+  표시합니다. 실제 데이터에서 화학·섬유·전자는 이름에 주석이 붙어 코드로 맞았습니다.
 
 ## Awards
 
@@ -199,7 +200,7 @@ python scripts/verify_ksure_key.py --dry-run          # K-SURE 키 확인 절차
 | 대회명 표기 | 포스터: "제14회 산업통상부 공공데이터 활용 **아이디어** 공모전 / 제품 및 서비스 개발 부문 우수상 / 한국무역보험공사 사장상" | README 3행은 2026-08 원문 그대로이며, 포스터와 달리 "아이디어"와 부문 표기가 빠져 있습니다 |
 | KOTRA 해외시장뉴스·국가정보 | 포스터에 활용 공공데이터로 소개. 당시 화면 배지 "KOTRA EXPANDABLE" | **미연동.** 어댑터는 자리표시자이고 제출 커밋(`v1.0.0`)에서도 같았습니다. 시장 지표는 예시 데이터입니다 |
 | 한국수출입은행(EXIM) | 당시 화면 "KOTRA / EXIM 확장 구조 준비 완료", 발표 대본 "한국수출입은행 어댑터 구조까지 준비" | **미연동.** 화면·PDF에 "미연동"으로 표시합니다 |
-| K-SURE 위험지수 | 포스터 "위험지수 OpenAPI 정량 반영". 당시 화면에 상태와 무관한 "K-SURE READY", "공공데이터 연동 완료 · DONE" 고정 표시(같은 화면의 trace 는 "fallback to mock data") | 연동 코드는 있고, 화면 표시는 실제 상태(`/api/ready`)를 따릅니다. 고도화 이후 실제 API 재검증은 하지 않았습니다 |
+| K-SURE 위험지수 | 포스터 "위험지수 OpenAPI 정량 반영". 당시 화면에 상태와 무관한 "K-SURE READY", "공공데이터 연동 완료 · DONE" 고정 표시(같은 화면의 trace 는 "fallback to mock data") | 연동 코드는 있고, 화면 표시는 실제 상태(`/api/ready`)를 따릅니다. 2026-12-15 실제 API 로 전체 조회와 3개국 연결을 확인했습니다(UAE 는 표기 수정 후 미확인) |
 | 시장·인증 데이터 | 예시 데이터라는 표시 없음 | 화면·PDF에 "예시(데모) 값"으로 표시 |
 | 에이전트 소요시간 | 고정값(총 8,040ms)을 측정값처럼 표시 | 표시하지 않음 |
 | 평가 축 | "시장성·성장성·기업 적합도 3축" | 6개 지표 가중 합산(3축 포함) |
@@ -215,4 +216,4 @@ python scripts/verify_ksure_key.py --dry-run          # K-SURE 키 확인 절차
 | 공모전 제출본(수상작) | 2026-07~08, `707a169` ~ `f583a2f` (제출 태그 `v1.0.0`) | 멀티 에이전트 구조, K-SURE 어댑터와 캐시, 점수 산식, React 화면·PDF 보고서, 수상 자료 | 저장소 소유자(개인 프로젝트, AI 코딩 도구 활용) |
 | 신뢰성 고도화 | 2026-12, `portfolio/hardening` 브랜치 `8d7e9f5` 부터 | 장애 대응(실패 분류·쿨다운·시간 예산), 로그 키 마스킹, 데이터 출처·대체 사유 표시, 정수 산식, LLM 근거 검사, 측정 스크립트, 화면 문구 정정, 문서 | 저장소 소유자가 지시·검토, 코드와 문서는 AI 코딩 도우미(Claude)가 작성 |
 
-커밋 작성자 표기는 두 구간 모두 소유자 계정입니다. 고도화 구간의 수치는 모의 서버 기준이며, 실제 K-SURE API·유료 LLM 검증은 포함하지 않습니다.
+커밋 작성자 표기는 두 구간 모두 소유자 계정입니다. 고도화 구간의 장애·캐시 수치는 모의 서버 기준입니다. 실제 K-SURE API 는 2026-12-15 에 4회 호출해 조회·매칭만 확인했고, 유료 LLM 검증은 포함하지 않습니다.

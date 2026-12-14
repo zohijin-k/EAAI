@@ -64,6 +64,36 @@
      "live"
     ]
    }
+  },
+  "after_full_scan": {
+   "code": "portfolio/hardening (10절 전체 조회 수정 후)",
+   "started": "2026-12-15 00:49 KST",
+   "load_average_at_start": "1.96 2.80 2.83",
+   "python": "3.11.18",
+   "no_cache": {
+    "requests": 20,
+    "upstream_calls": 20,
+    "calls_per_request": 1.0,
+    "first_ms": 173.3,
+    "median_ms": 172.7,
+    "p95_ms": 175.1,
+    "median_after_first_ms": 172.7,
+    "data_status": [
+     "live"
+    ]
+   },
+   "cache": {
+    "requests": 20,
+    "upstream_calls": 1,
+    "calls_per_request": 0.05,
+    "first_ms": 174.3,
+    "median_ms": 3.2,
+    "p95_ms": 7.3,
+    "median_after_first_ms": 3.1,
+    "data_status": [
+     "live"
+    ]
+   }
   }
  }
 }
