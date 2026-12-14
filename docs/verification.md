@@ -502,3 +502,38 @@ README 정정 PR #1(`portfolio/readme-review`, `9311e12`)을 merge 커밋으로 
 | `scripts/verify_ksure_key.py --dry-run` | 외부 호출 0회 |
 | 예시 데이터 화면 재캡처 (`analysis-result-desktop.png`·`-mobile.png`) | 바뀐 문구로 다시 찍음(mock, 키 비움). 추천 Vietnam 75점, "K-SURE 예시 데이터"·"AI MOCK · 템플릿", 외부 요청 0건 |
 
+
+## 11. 운영 배포 확인 (2026-12-15) [실측]
+
+프런트 `https://eaai-one.vercel.app/`(Vercel Production, main `5ec4c89`), 백엔드 `web-production-94499.up.railway.app`(Railway, 같은 커밋, 저장소 `Dockerfile` 로 빌드, Python 3.11, `$PORT`=8080 바인딩). 이 절의 모든 확인은 실제 배포 환경에서 브라우저(headless Chromium)와 HTTP 요청으로 했다.
+
+### 11-1. 404 원인과 복구
+
+- 원인: Railway 체험 기간이 끝나 결제 상태가 `INACTIVE` 가 되면서 배포 14건이 모두 `REMOVED` 됐다. 도메인만 남고 처리할 앱이 없어 `404 Application not found` 를 돌려줬다. 2026-08-10 이후 main 푸시도 배포되지 않았다.
+- 복구: 워크스페이스를 Railway **Free 플랜**(월 $0, 월 $5 사용량 포함, 유휴 시 잠듦)으로 바꾸고, 기존 서비스에 main 최신 커밋을 배포했다. 헬스체크 경로를 `/api/health` 로 지정했다. 같은 저장소에 연결된 빈 중복 프로젝트(환경변수 없음)는 삭제했다.
+- 운영 설정 변경: `AI_MODE` real → **mock**, LLM 키(`OPENAI_API_KEY`) 삭제, `KSURE_FAILURE_COOLDOWN_SECONDS` 60 → **600**. `PUBLIC_DATA_MODE=real`, `ALLOWED_ORIGINS=https://eaai-one.vercel.app` 은 그대로.
+
+### 11-2. 결과
+
+| 확인 | 결과 |
+|---|---|
+| `/api/health` · `/api/ready` | 200 · `ready`, `public_data_mode=real`, `ai_mode=mock`, K-SURE `live`, 1,994/1,994행, `complete=true`, 2회 요청 |
+| 프런트↔백엔드 연결 | 브라우저에서 `Connected`, health·ready·analyze 모두 200(CORS 통과), 콘솔 오류 0건 |
+| 기업 정보 → 분석 결과 | "데모 분석 시작"(김치·전북·소기업) 클릭부터 결과까지 약 1.5초. 추천 United Arab Emirates 76점, United States 74, Vietnam 70 |
+| 국가별 위험도 | 4개국 모두 `live`. 업종 일치 방식: 김치는 4개국 `code`, 섬유·UAE 는 `representative`("업종 미일치 · 국가 대표 위험지수") |
+| PDF 다운로드 | 데스크톱·모바일 모두 `%PDF-` 파일 저장(약 36.7MB) |
+| 모바일(390px)·데스크톱(1440px) | 가로 넘침 0px. 점수 원·지표 숫자는 올라가는 애니메이션 뒤 본문 값(76·73·81)과 일치 |
+| 출처 표시 | "K-SURE LIVE"·"K-SURE 실데이터", "AI MOCK · 템플릿", "AI 문장: 결정적 템플릿(AI_MODE=mock, LLM 미호출)", "KOTRA·EXIM 미연동" |
+| 대체 데이터 | 재시작 직후(가동 1초, 웜업 중) 분석 요청은 4개국 모두 `mock`, 사유 `refresh_in_progress` 로 응답. 웜업이 끝난 뒤에는 다시 `live` |
+| 외부 호출량 | 운영 K-SURE 실제 호출 6회(프로세스 기동 3번 × 2회). 분석 요청은 캐시를 써서 추가 호출 0회. 유료 LLM 호출 0회(mock, 키 없음) |
+
+### 11-3. 이번에 고친 것
+
+운영 로그에서 요청마다 `--- Logging error ---` 트레이스백이 찍혔다(로컬에서도 재현). `services/log_safety.py` 의 레코드 팩토리가 키가 없는 레코드의 `args` 까지 비워, `args` 5개를 꺼내 쓰는 uvicorn 접근 로그 포매터가 깨졌다. 키가 있는 레코드만 가리고 인자 개수를 유지하도록 고쳤고, 회귀 테스트(`test_uvicorn_access_log_keeps_args_for_its_formatter`)를 추가했다. 응답에는 영향이 없었다.
+
+### 11-4. 운영에서 확인하지 못한 것
+
+- 실제 K-SURE 장애(401·429·5xx·타임아웃) 때의 대체 표시. 일부러 일으킬 수 없어 모의 서버 시험(10-3, `tests/test_ksure_resilience.py`)으로만 확인했다.
+- data.go.kr 에서 이 API 키의 일일 호출 한도. 계정에서 확인하지 않았다.
+- 유료 LLM 모드(운영에서 끔).
+- 실제 휴대폰 기기와 Safari. 모바일은 Chromium 390px 에뮬레이션이다.

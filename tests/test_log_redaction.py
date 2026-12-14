@@ -117,3 +117,25 @@ def test_openai_prompt_and_key_not_logged_at_debug(debug_logging, monkeypatch):
     text = debug_logging.text
     assert OPENAI_KEY not in text
     assert PRODUCT_MARKER not in text
+
+
+def test_uvicorn_access_log_keeps_args_for_its_formatter(monkeypatch):
+    """uvicorn 접근 로그 포매터는 record.args 5개를 직접 꺼낸다. 키가 없는 레코드의 args 를 비우면
+    요청마다 'Logging error' 트레이스백이 난다(운영 로그 오염). 키가 섞이면 인자 개수를 유지한 채 가린다."""
+    from uvicorn.logging import AccessFormatter
+
+    monkeypatch.setenv("KSURE_API_KEY", KSURE_KEY)
+    fmt = AccessFormatter('%(client_addr)s - "%(request_line)s" %(status_code)s', use_colors=False)
+    logger = logging.getLogger("uvicorn.access")
+
+    clean = logger.makeRecord("uvicorn.access", logging.INFO, __file__, 1,
+                              '%s - "%s %s HTTP/%s" %d', ("127.0.0.1:5000", "GET", "/api/health", "1.1", 200), None)
+    assert clean.args == ("127.0.0.1:5000", "GET", "/api/health", "1.1", 200)
+    assert fmt.format(clean).startswith('127.0.0.1:5000 - "GET /api/health HTTP/1.1" 200')
+
+    leaked = logger.makeRecord("uvicorn.access", logging.INFO, __file__, 1,
+                               '%s - "%s %s HTTP/%s" %d',
+                               ("127.0.0.1:5000", "GET", f"/x?serviceKey={KSURE_KEY}", "1.1", 200), None)
+    assert len(leaked.args) == 5
+    line = fmt.format(leaked)
+    assert KSURE_KEY not in line and "serviceKey=***" in line

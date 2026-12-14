@@ -46,6 +46,26 @@ def redact(text: str) -> str:
     return text
 
 
+def _redacted_msg_args(record: logging.LogRecord, safe_message: str) -> Tuple[Any, Any]:
+    """키가 섞인 레코드의 (msg, args) 를 가린 값으로 돌려준다.
+
+    uvicorn 접근 로그처럼 포매터가 record.args 를 직접 꺼내 쓰는 경우가 있어서, 키가 없는 레코드는
+    건드리지 않고(install 참고), 키가 있으면 인자 개수를 유지한 채 문자열 인자만 가린다.
+    인자를 가려도 완성된 메시지에 키가 남으면 메시지 하나로 합친다.
+    """
+    args = record.args
+    if isinstance(args, tuple) and args and isinstance(record.msg, str):
+        safe_args = tuple(redact(a) if isinstance(a, str) else a for a in args)
+        safe_msg = redact(record.msg)
+        try:
+            formatted = safe_msg % safe_args
+        except Exception:  # noqa: BLE001
+            formatted = None
+        if formatted is not None and redact(formatted) == formatted:
+            return safe_msg, safe_args
+    return safe_message, ()
+
+
 def install() -> None:
     """프로세스당 한 번: 외부 라이브러리 로거 레벨 고정 + 레코드 마스킹 팩토리 설치."""
     global _installed
@@ -60,8 +80,8 @@ def install() -> None:
         try:
             message = record.getMessage()
             safe = redact(message)
-            if safe != message or record.args:
-                record.msg, record.args = safe, ()
+            if safe != message:
+                record.msg, record.args = _redacted_msg_args(record, safe)
             if record.exc_info and not record.exc_text:
                 record.exc_text = redact(logging.Formatter().formatException(record.exc_info))
         except Exception:  # noqa: BLE001 - 로깅 보호 장치가 로깅 자체를 깨뜨리면 안 된다
