@@ -19,8 +19,11 @@
            data_source/data_status 가 live 로 나오는지 확인 (추가 외부 호출 0회 — 호출 수 상한으로 강제)
 
 키 보호: 키 값은 화면·로그·결과 파일 어디에도 쓰지 않는다. 결과 파일에는 HTTP 상태 코드, resultCode,
-실패 분류, 건수, 데이터셋 기준일(날짜로 보이는 필드 값)만 남긴다. 출력 직전에 키 문자열이 섞였는지
-다시 검사한다.
+실패 분류, 건수, 필드 존재 여부(필수 필드·날짜로 보이는 필드의 이름)만 남기고 응답 행의 값은 남기지 않는다.
+출력 직전에 키 문자열이 섞였는지 다시 검사한다.
+
+종료 코드: 0 = 행을 받음 / 1 = 호출했지만 행을 못 받음(키 오류·한도·형식 오류 등, calls[].failure_kind 참고)
+/ 2 = 호출하지 않음(키 없음 또는 --yes 없음).
 """
 
 import argparse
@@ -68,13 +71,14 @@ def _guard(text: str, key: str) -> str:
     return text
 
 
-def _date_values(rows):
-    values = {}
+def _date_fields(rows):
+    """날짜로 보이는 필드의 '이름'만 돌려준다. 값은 결과 파일에 남기지 않는다."""
+    names = set()
     for row in rows:
         for k, v in row.items():
             if DATE_KEY.search(str(k)) and v not in (None, ""):
-                values.setdefault(str(k), set()).add(str(v))
-    return {k: sorted(v)[-5:] for k, v in values.items()}
+                names.add(str(k))
+    return sorted(names)
 
 
 def _install_call_counter(max_calls: int):
@@ -132,8 +136,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="외부 호출 0회. 계획 출력 + 합성 데이터로 오프라인 경로 시험")
     parser.add_argument("--yes", action="store_true", help="실제 K-SURE 호출에 동의")
-    parser.add_argument("--max-calls", type=int, default=2, choices=(1, 2, 3),
-                        help="외부 호출 상한 (기본 2, 최대 3)")
+    # 사용자 지시: 실제 API 호출은 최대 2회. 3 이상은 인자 단계에서 거부한다.
+    parser.add_argument("--max-calls", type=int, default=2, choices=(1, 2),
+                        help="외부 호출 상한 (기본·최대 2)")
     parser.add_argument("--max-rows", type=int, default=3000, help="2회차 요청의 numOfRows 상한")
     parser.add_argument("--json", dest="json_path", help="결과 파일 (상태 코드·건수·기준일만)")
     parser.add_argument("--base-url", help="시험용: 모의 서버 주소로 바꿀 때만 사용")
@@ -238,7 +243,7 @@ def main(argv=None) -> int:
     report["rows_received"] = len(rows)
     report["required_fields_present"] = bool(rows) and all(f in rows[0] for f in REQUIRED_FIELDS)
     report["mapped_countries_found"] = "%d/%d" % (len(found), len(wanted))
-    report["dataset_base_dates"] = _date_values(rows)
+    report["date_like_fields_present"] = _date_fields(rows)
 
     if rows:
         try:

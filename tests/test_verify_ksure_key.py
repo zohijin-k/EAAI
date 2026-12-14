@@ -118,3 +118,30 @@ def test_auth_error_stops_after_one_call(server, capsys):
     assert report["calls"][0]["failure_kind"] == "auth"
     assert report["calls"][0]["http_status"] == 401
     _no_key_in(out)
+
+
+def test_more_than_two_calls_is_rejected(server, capsys):
+    # 사용자 지시가 '최대 2회'라 상한을 3으로 올리는 인자도 받지 않는다(호출 전에 거부).
+    server.reset_counts()
+    with pytest.raises(SystemExit) as exc:
+        verify_ksure_key.main(["--yes", "--max-calls", "3", "--base-url", server.url])
+    assert exc.value.code == 2
+    assert server.calls == 0
+
+
+def test_result_file_holds_only_status_counts_and_field_presence(server, capsys, tmp_path):
+    server.set(mode="ok")
+    server.reset_counts()
+    out_file = tmp_path / "check.json"
+    assert verify_ksure_key.main(["--yes", "--base-url", server.url, "--json", str(out_file)]) == 0
+    report = json.loads(out_file.read_text(encoding="utf-8"))
+    assert set(report) <= {
+        "mode", "plan", "calls", "upstream_calls_made", "total_count", "rows_received",
+        "required_fields_present", "mapped_countries_found", "date_like_fields_present", "offline_pipeline",
+    }
+    for call in report["calls"]:
+        assert set(call) <= {"purpose", "http_status", "result_code", "failure_kind", "retry_after", "rows"}
+    # 날짜 필드는 이름만, 국가명·업종명 같은 행의 값은 없어야 한다
+    assert all(isinstance(name, str) for name in report["date_like_fields_present"])
+    text = out_file.read_text(encoding="utf-8")
+    assert "riskIdx" not in text and "베트남" not in text and "식료품" not in text
