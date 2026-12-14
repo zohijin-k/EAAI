@@ -11,23 +11,29 @@ LLM(OpenRouter)이 작성합니다.
 
 <img src="./artifacts/sprint-final-mobile-ksure.png" width="260" alt="공모전 제출 당시 모바일 화면"> <img src="./artifacts/sprint-final-mobile-reviewer.png" width="260" alt="Reviewer Agent 결과 화면">
 
-<sub>공모전 제출 당시(2026-07) 화면. 데이터 상태 안내 문구는 이후 실제 사유를 보여 주도록 바뀌었습니다.</sub>
+<sub>공모전 제출 당시(2026-07) 화면. 이후 데이터 상태 안내 문구는 실제 대체 사유를 보여 주도록 바뀌었고, 화면의 에이전트 소요시간(ms)·"총 8,040ms"는 측정값이 아닌 고정값이어서 지금은 표시하지 않습니다.</sub>
 
 ---
 
 ## 무엇이 실제 데이터이고 무엇이 예시인가
 
-| 응답 항목 | 출처 | 상태 |
-|---|---|---|
-| 위험지수(`risk_index` RI1~RI5) → 위험 점수 | K-SURE 국가별 업종별 위험지수 API | `PUBLIC_DATA_MODE=real` + 키가 있을 때 실데이터. 미국·베트남·UAE·일본만 매핑 |
-| 시장규모·성장성·경쟁도·수출 적합도 입력값 | 코드 안의 고정 표 | **항상 예시값** (KOTRA 어댑터는 자리표시자) |
-| 필수 인증·규제 메모 | 코드 안의 고정 표 | **항상 예시값** |
-| 환율·결제·물류 세부 위험 | 고정 표 또는 기본값 | **항상 예시값** (EXIM 어댑터는 자리표시자) |
-| 요약·전략·로드맵 문장 | `AI_MODE=mock`: 결정적 템플릿 / `real`: LLM | LLM 문장은 근거 검사를 거침 |
+실제로 호출하는 외부 데이터는 공공데이터포털의 **한국무역보험공사_국가별 업종별 위험지수** 오픈API
+(`https://apis.data.go.kr/B552696/ksight/riskindex`, 이용허락범위 제한 없음) 하나입니다.
+수상 당시 포스터는 KOTRA 해외시장뉴스·국가정보 활용을 소개했지만, **현재 저장소 구현에는 KOTRA 연동이 없고
+KOTRA·EXIM 어댑터는 빈 값을 돌려주는 자리표시자**입니다. git 이력상 제출 커밋(`v1.0.0`)에서도 같은 상태였습니다.
+
+| 응답 항목 | 실데이터 경로 | 예시 데이터 경로 | 예시로 바뀌는 조건 |
+|---|---|---|---|
+| 위험등급(`riskIdx` RI1~RI5) → 위험 점수(최종 점수의 20%) | K-SURE API, 미국·베트남·UAE·일본 4개국만 매핑 | 예시 위험 표의 수준을 등급으로 근사 | `PUBLIC_DATA_MODE=mock`(기본값), 키 없음, 매핑 밖 국가, 데이터셋에 국가 없음, 조회 실패·쿨다운 |
+| 시장규모·성장성·경쟁도·수출 적합도(최종 점수의 75%) | 없음 | 코드 안 고정 표 | **항상 예시** (KOTRA 자리표시자) |
+| 필수 인증·규제 메모 | 없음 | 코드 안 고정 표 | **항상 예시** |
+| 환율·결제·물류·규제 세부 위험 | 없음 | 고정 표 또는 기본값 | **항상 예시** (EXIM 자리표시자) |
+| 요약·전략·로드맵 문장 | `AI_MODE=real` + 키: LLM(근거 검사 후) | 결정적 템플릿 | `AI_MODE=mock`(기본값), 키 없음, 호출 실패 |
 
 응답의 `data_sources`, `country_scores[].data_source`, `provenance.country_risk_sources` 가 국가별로
 `live`(30분 이내 조회) / `cached`(최근 성공 데이터, 최대 24시간) / `mock`(예시값)과 대체 사유(`fallback_reason`)를
-알려 줍니다. 화면 상단 배지도 `/api/ready` 의 실제 K-SURE 상태를 따릅니다.
+알려 줍니다. 화면 상단 배지와 국가별 리스크 카드도 이 상태를 따릅니다.
+데이터셋 정보·이용 조건·포스터와 구현의 항목별 대조: [docs/data_sources.md](./docs/data_sources.md)
 
 > 사용자 수·운영 실적은 이 저장소에서 확인되는 근거가 없어 적지 않았습니다.
 
@@ -47,7 +53,9 @@ LLM(OpenRouter)이 작성합니다.
 - **LLM 검증** (`services/ai_grounding.py`): strict JSON Schema → 형식 검증 → 근거 검사(입력에 없는 숫자, 후보 밖
   국가, 추천 국가 누락, 필수 인증 누락) → 위반 필드만 결정적 문장으로 복원. 키가 없거나 호출이 실패해도 분석은 200 으로 끝납니다.
 - **운영 보호**: 요청 ID, per-IP 분당 제한(429), 동시 분석 수 제한, 요청 타임아웃(503), CORS 화이트리스트,
-  로그의 키 마스킹(`services/log_safety.py`).
+  로그의 키 마스킹(`services/log_safety.py`). 프록시 뒤에 배포할 때는 uvicorn 의 `FORWARDED_ALLOW_IPS` 를 프록시 주소로
+  지정해야 IP별 제한이 사용자별로 동작합니다(`*` 는 위조된 `X-Forwarded-For` 로 제한을 피할 수 있어 쓰지 않습니다,
+  [docs/decisions.md D6](./docs/decisions.md#d6-바꾸지-않은-것)).
 
 자세한 흐름: [docs/architecture.md](./docs/architecture.md) · 의사결정: [docs/decisions.md](./docs/decisions.md) ·
 검증 결과: [docs/verification.md](./docs/verification.md)
@@ -91,18 +99,21 @@ python scripts/bench_resilience.py --profile fast     # K-SURE 장애 시나리�
 python scripts/bench_cache.py                         # 캐시 적용 전후 응답시간·호출 수 [합성]
 python scripts/score_grid_snapshot.py --out grid.json # 420개 입력 조합의 결정적 결과
 python scripts/eval_ai_consistency.py --dry-run       # 실제 LLM 일관성 평가 (키를 넣으면 실제 실행)
+python scripts/verify_ksure_key.py --dry-run          # K-SURE 키 확인 절차 (호출 0회; --yes 를 주면 실제 호출 최대 2회)
 ```
 
 - 장애·캐시 측정은 `scripts/mock_ksure_server.py`(로컬 모의 K-SURE, 합성 데이터)를 상대로 합니다.
-  실제 K-SURE·OpenRouter 기준 수치는 측정하지 않았습니다.
+  실제 K-SURE·OpenRouter 기준 수치는 측정하지 않았습니다. 측정 조건(주입한 실패·지연, 타임아웃 설정, 요청 수,
+  실행 환경)과 요약 원자료는 [docs/verification.md](./docs/verification.md)와 [docs/benchmarks/](./docs/benchmarks/)에 있습니다.
 - 결과 요약(이 저장소에서 실행한 값):
 
 | 항목 | 결과 | 구분 |
 |---|---|---|
-| 백엔드 테스트 | 50개 통과(원래 커밋) → 89개 통과 | 실측 |
+| 백엔드 테스트 | 50개 통과(원래 커밋) → 99개 통과 | 실측 |
 | 캐시: 20회 요청의 외부 호출 / 응답 중앙값 (페이지당 150ms 지연 주입) | 캐시 없음 160회·1.25초 → 캐시 8회·2.6ms | 합성 |
 | K-SURE 401·한도초과·XML 오류 시 요청 1건당 외부 호출 | 최대 40회 → 1회 | 합성 |
-| K-SURE 무응답·500·429 시 첫 요청 | 8초 후 503 → 1.5~2.5초 안에 200(예시 데이터 표시) | 합성(축소 타임아웃) |
+| K-SURE 장애 시 첫 요청 (축소 타임아웃) | 무응답·500·429·401: 8초 후 503 → 무응답 2.5초·500 1.5초·429/401 0.05초 미만에 200(예시 데이터 표시) | 합성 |
+| K-SURE 무응답 시 첫 요청 (저장소 기본 설정) | 60초 후 503 → 15초에 200(예시 데이터 표시) | 합성 |
 | 실제 LLM 반복 호출 일관성 | 스크립트만 준비 | 미검증(키 없음) |
 
 ## 한계
@@ -113,7 +124,13 @@ python scripts/eval_ai_consistency.py --dry-run       # 실제 LLM 일관성 평
 - 캐시·요청 제한은 프로세스 메모리 기반이라 워커 1개를 전제로 합니다. 분석 이력은 서버에 저장하지 않습니다
   (검토 결과는 [docs/decisions.md](./docs/decisions.md#d5-데이터분석-이력-저장-이번에는-구현하지-않음-검토-결과)).
 - LLM 근거 검사는 규칙 기반이라 숫자·국가명이 없는 사실 왜곡은 잡지 못합니다.
+- 한 번의 조회는 100행씩 최대 10페이지(1,000행)입니다. 실제 데이터셋 전체 건수와 4개국이 그 안에 있는지는
+  키가 없어 확인하지 못했습니다(`scripts/verify_ksure_key.py` 로 확인 가능).
 
 ## Awards
 
 수상 증빙: [docs/awards/](./docs/awards/)
+
+## 작업 이력에 대해
+
+`portfolio/hardening` 브랜치의 검증·고도화 커밋(2026-12)은 저장소 소유자의 지시와 검토 아래 AI 코딩 도우미(Claude)가 작성했습니다.

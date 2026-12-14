@@ -33,6 +33,8 @@ main.py (FastAPI)
 
 ## 2. 실제 데이터와 예시 데이터
 
+데이터셋 정보(공공데이터포털 명세·이용 조건)와 수상 포스터와의 대조는 [data_sources.md](./data_sources.md)에 따로 정리했다.
+
 | 응답 항목 | 출처 | 비고 |
 |---|---|---|
 | `country_scores[].risk_index`, `risk_score` | K-SURE `riskindex` API (`PUBLIC_DATA_MODE=real` + 키) | 국가마다 live/cached/mock 이 다를 수 있다 |

@@ -1,0 +1,1584 @@
+{
+ "label": "[합성] 로컬 모의 K-SURE(scripts/mock_ksure_server.py) 대상. 실제 K-SURE 수치 아님.",
+ "command": "python scripts/bench_resilience.py --profile <fast|default> [--scenarios hang,http500] [--repo-root <f583a2f 를 git archive 로 푼 폴더>] --json <파일>",
+ "machine": "Apple M2, 8코어, 16GB, macOS 26.6.2 (다른 저장소 작업과 CPU 공유)",
+ "conditions": {
+  "client": "FastAPI TestClient(프로세스 안 호출). 모의 K-SURE 는 127.0.0.1 실제 HTTP",
+  "payload": {
+   "region": "Jeonbuk",
+   "industry": "food",
+   "product": "kimchi",
+   "company_size": "small",
+   "export_experience": "none",
+   "target_country": "United States"
+  },
+  "common_env": {
+   "PUBLIC_DATA_MODE": "real",
+   "KSURE_API_KEY": "합성 문자열",
+   "AI_MODE": "mock",
+   "ENABLE_STARTUP_WARMUP": "false",
+   "ENABLE_CACHE_PERSISTENCE": "false",
+   "LOG_LEVEL": "ERROR",
+   "RATE_LIMIT_PER_MINUTE": "100000"
+  },
+  "profile_fast": {
+   "KSURE_CONNECT_TIMEOUT_SECONDS": 1,
+   "KSURE_READ_TIMEOUT_SECONDS": 1,
+   "KSURE_MAX_RETRIES": 2,
+   "KSURE_COLD_TOTAL_TIMEOUT_SECONDS": 3,
+   "KSURE_TOTAL_TIMEOUT_SECONDS": 5,
+   "ANALYZE_TIMEOUT_SECONDS": 8,
+   "KSURE_FAILURE_COOLDOWN_SECONDS": 2,
+   "mock_hang_seconds": 4.0,
+   "recovery_wait_seconds": 2.5
+  },
+  "profile_default": {
+   "KSURE_CONNECT_TIMEOUT_SECONDS": 5,
+   "KSURE_READ_TIMEOUT_SECONDS": 12,
+   "KSURE_MAX_RETRIES": 2,
+   "KSURE_COLD_TOTAL_TIMEOUT_SECONDS": 15,
+   "KSURE_TOTAL_TIMEOUT_SECONDS": 60,
+   "ANALYZE_TIMEOUT_SECONDS": 60,
+   "KSURE_FAILURE_COOLDOWN_SECONDS": 60,
+   "mock_hang_seconds": 40.0,
+   "recovery_wait_seconds": 31.0
+  },
+  "mock_dataset": "40개국 x 25업종 = 1,000행, 100행/페이지 10페이지, 매핑 4개국은 3·5·6·8페이지",
+  "mock_failures": {
+   "hang": "응답 없이 hang_seconds 대기(read timeout 유발)",
+   "http500": "HTTP 500 JSON",
+   "http429": "HTTP 429 + Retry-After: 7",
+   "http401": "HTTP 401 + SERVICE_KEY_IS_NOT_REGISTERED_ERROR 본문",
+   "quota": "HTTP 200 + resultCode 22",
+   "malformed": "HTTP 200 + XML 오류 본문",
+   "partial": "정상 형식, 매핑 4개국 없음",
+   "empty": "정상 형식, 0건"
+  },
+  "requests_per_scenario": "첫 요청 1 + 두 번째 요청 1 + 복구 확인 2 = 4회, 각 시나리오 전 캐시·요청 제한 초기화",
+  "repetitions": "실행(run)마다 시나리오당 1회. 같은 코드·프로필을 1단계 1회 + 2단계 1~2회 실행"
+ },
+ "runs": [
+  {
+   "id": "p1-before-fast",
+   "code": "f583a2f",
+   "profile": "fast",
+   "profile_env_override": {
+    "KSURE_CONNECT_TIMEOUT_SECONDS": "1",
+    "KSURE_READ_TIMEOUT_SECONDS": "1",
+    "KSURE_MAX_RETRIES": "2",
+    "KSURE_COLD_TOTAL_TIMEOUT_SECONDS": "3",
+    "KSURE_TOTAL_TIMEOUT_SECONDS": "5",
+    "ANALYZE_TIMEOUT_SECONDS": "8",
+    "KSURE_FAILURE_COOLDOWN_SECONDS": "2"
+   },
+   "started": "2026-12-13 23:17 KST",
+   "load_average_at_start": "기록 없음(1단계)",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "ok",
+     "first": {
+      "status": 200,
+      "seconds": 0.035,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 8,
+     "upstream_calls_settled": 8,
+     "second": {
+      "status": 200,
+      "seconds": 0.008,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 503,
+      "seconds": 8.002,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 5,
+     "upstream_calls_settled": 12,
+     "second": {
+      "status": 503,
+      "seconds": 8.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 12,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 503,
+      "seconds": 8.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 16,
+     "upstream_calls_settled": 24,
+     "second": {
+      "status": 503,
+      "seconds": 8.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 24,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http429",
+     "first": {
+      "status": 503,
+      "seconds": 8.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 16,
+     "upstream_calls_settled": 24,
+     "second": {
+      "status": 503,
+      "seconds": 8.005,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 24,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http401",
+     "first": {
+      "status": 503,
+      "seconds": 8.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 16,
+     "upstream_calls_settled": 24,
+     "second": {
+      "status": 503,
+      "seconds": 8.006,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 24,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "quota",
+     "first": {
+      "status": 200,
+      "seconds": 0.049,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 40,
+     "upstream_calls_settled": 40,
+     "second": {
+      "status": 200,
+      "seconds": 0.054,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 40,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "malformed",
+     "first": {
+      "status": 200,
+      "seconds": 0.049,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 40,
+     "upstream_calls_settled": 40,
+     "second": {
+      "status": 200,
+      "seconds": 0.093,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 40,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "partial",
+     "first": {
+      "status": 200,
+      "seconds": 0.058,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 40,
+     "upstream_calls_settled": 40,
+     "second": {
+      "status": 200,
+      "seconds": 0.061,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 40,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "empty",
+     "first": {
+      "status": 200,
+      "seconds": 0.01,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 4,
+     "upstream_calls_settled": 4,
+     "second": {
+      "status": 200,
+      "seconds": 0.005,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 4,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p1-after-fast",
+   "code": "93fa707..279a0ce",
+   "profile": "fast",
+   "profile_env_override": {
+    "KSURE_CONNECT_TIMEOUT_SECONDS": "1",
+    "KSURE_READ_TIMEOUT_SECONDS": "1",
+    "KSURE_MAX_RETRIES": "2",
+    "KSURE_COLD_TOTAL_TIMEOUT_SECONDS": "3",
+    "KSURE_TOTAL_TIMEOUT_SECONDS": "5",
+    "ANALYZE_TIMEOUT_SECONDS": "8",
+    "KSURE_FAILURE_COOLDOWN_SECONDS": "2"
+   },
+   "started": "2026-12-13 23:33 KST",
+   "load_average_at_start": "기록 없음(1단계)",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "ok",
+     "first": {
+      "status": 200,
+      "seconds": 0.018,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 8,
+     "upstream_calls_settled": 8,
+     "second": {
+      "status": 200,
+      "seconds": 0.007,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 200,
+      "seconds": 2.516,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 2,
+     "upstream_calls_settled": 2,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 200,
+      "seconds": 1.513,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 3,
+     "upstream_calls_settled": 3,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http429",
+     "first": {
+      "status": 200,
+      "seconds": 0.004,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "mock",
+      "mock"
+     ]
+    },
+    {
+     "scenario": "http401",
+     "first": {
+      "status": 200,
+      "seconds": 0.004,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "quota",
+     "first": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "malformed",
+     "first": {
+      "status": 200,
+      "seconds": 0.005,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.007,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "partial",
+     "first": {
+      "status": 200,
+      "seconds": 0.022,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 10,
+     "upstream_calls_settled": 10,
+     "second": {
+      "status": 200,
+      "seconds": 0.005,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "empty",
+     "first": {
+      "status": 200,
+      "seconds": 0.007,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.007,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p1-after-default",
+   "code": "93fa707..279a0ce",
+   "profile": "default",
+   "profile_env_override": {},
+   "started": "2026-12-13 23:34 KST",
+   "load_average_at_start": "기록 없음(1단계)",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 200,
+      "seconds": 15.014,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 2,
+     "upstream_calls_settled": 2,
+     "second": {
+      "status": 200,
+      "seconds": 0.004,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "mock",
+      "mock"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 200,
+      "seconds": 1.526,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 3,
+     "upstream_calls_settled": 3,
+     "second": {
+      "status": 200,
+      "seconds": 0.007,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "mock",
+      "mock"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p1-before-default",
+   "code": "f583a2f",
+   "profile": "default",
+   "profile_env_override": {},
+   "started": "2026-12-13 23:40 KST",
+   "load_average_at_start": "기록 없음(1단계)",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 503,
+      "seconds": 60.005,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 5,
+     "upstream_calls_settled": 12,
+     "second": {
+      "status": 503,
+      "seconds": 60.006,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 12,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 503,
+      "seconds": 60.003,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 119,
+     "upstream_calls_settled": 120,
+     "second": {
+      "status": 503,
+      "seconds": 60.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 120,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p2a-after-fast",
+   "code": "ecf3f50",
+   "profile": "fast",
+   "profile_env_override": {
+    "KSURE_CONNECT_TIMEOUT_SECONDS": "1",
+    "KSURE_READ_TIMEOUT_SECONDS": "1",
+    "KSURE_MAX_RETRIES": "2",
+    "KSURE_COLD_TOTAL_TIMEOUT_SECONDS": "3",
+    "KSURE_TOTAL_TIMEOUT_SECONDS": "5",
+    "ANALYZE_TIMEOUT_SECONDS": "8",
+    "KSURE_FAILURE_COOLDOWN_SECONDS": "2"
+   },
+   "started": "2026-12-14 00:33 KST",
+   "load_average_at_start": "19.08 8.60 6.27",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "ok",
+     "first": {
+      "status": 200,
+      "seconds": 0.278,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 8,
+     "upstream_calls_settled": 8,
+     "second": {
+      "status": 200,
+      "seconds": 0.004,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 200,
+      "seconds": 2.524,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 2,
+     "upstream_calls_settled": 2,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 200,
+      "seconds": 1.518,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 3,
+     "upstream_calls_settled": 3,
+     "second": {
+      "status": 200,
+      "seconds": 0.008,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http429",
+     "first": {
+      "status": 200,
+      "seconds": 0.007,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.004,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "mock",
+      "mock"
+     ]
+    },
+    {
+     "scenario": "http401",
+     "first": {
+      "status": 200,
+      "seconds": 0.014,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.007,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "quota",
+     "first": {
+      "status": 200,
+      "seconds": 0.016,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.084,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "malformed",
+     "first": {
+      "status": 200,
+      "seconds": 0.038,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.009,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "partial",
+     "first": {
+      "status": 200,
+      "seconds": 0.013,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 10,
+     "upstream_calls_settled": 10,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "empty",
+     "first": {
+      "status": 200,
+      "seconds": 0.027,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.023,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p2a-before-fast",
+   "code": "f583a2f",
+   "profile": "fast",
+   "profile_env_override": {
+    "KSURE_CONNECT_TIMEOUT_SECONDS": "1",
+    "KSURE_READ_TIMEOUT_SECONDS": "1",
+    "KSURE_MAX_RETRIES": "2",
+    "KSURE_COLD_TOTAL_TIMEOUT_SECONDS": "3",
+    "KSURE_TOTAL_TIMEOUT_SECONDS": "5",
+    "ANALYZE_TIMEOUT_SECONDS": "8",
+    "KSURE_FAILURE_COOLDOWN_SECONDS": "2"
+   },
+   "started": "2026-12-14 00:34 KST",
+   "load_average_at_start": "21.34 11.33 7.46",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "ok",
+     "first": {
+      "status": 200,
+      "seconds": 0.032,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 8,
+     "upstream_calls_settled": 8,
+     "second": {
+      "status": 200,
+      "seconds": 0.009,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 503,
+      "seconds": 8.003,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 5,
+     "upstream_calls_settled": 12,
+     "second": {
+      "status": 503,
+      "seconds": 8.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 12,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 503,
+      "seconds": 8.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 16,
+     "upstream_calls_settled": 24,
+     "second": {
+      "status": 503,
+      "seconds": 8.005,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 24,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http429",
+     "first": {
+      "status": 503,
+      "seconds": 8.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 16,
+     "upstream_calls_settled": 24,
+     "second": {
+      "status": 503,
+      "seconds": 8.006,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 24,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http401",
+     "first": {
+      "status": 503,
+      "seconds": 8.005,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 16,
+     "upstream_calls_settled": 24,
+     "second": {
+      "status": 503,
+      "seconds": 8.005,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 24,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "quota",
+     "first": {
+      "status": 200,
+      "seconds": 0.048,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 40,
+     "upstream_calls_settled": 40,
+     "second": {
+      "status": 200,
+      "seconds": 0.035,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 40,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "malformed",
+     "first": {
+      "status": 200,
+      "seconds": 0.036,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 40,
+     "upstream_calls_settled": 40,
+     "second": {
+      "status": 200,
+      "seconds": 0.054,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 40,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "partial",
+     "first": {
+      "status": 200,
+      "seconds": 0.05,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 40,
+     "upstream_calls_settled": 40,
+     "second": {
+      "status": 200,
+      "seconds": 0.065,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 40,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "empty",
+     "first": {
+      "status": 200,
+      "seconds": 0.012,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 4,
+     "upstream_calls_settled": 4,
+     "second": {
+      "status": 200,
+      "seconds": 0.015,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 4,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p2b-after-fast",
+   "code": "ecf3f50",
+   "profile": "fast",
+   "profile_env_override": {
+    "KSURE_CONNECT_TIMEOUT_SECONDS": "1",
+    "KSURE_READ_TIMEOUT_SECONDS": "1",
+    "KSURE_MAX_RETRIES": "2",
+    "KSURE_COLD_TOTAL_TIMEOUT_SECONDS": "3",
+    "KSURE_TOTAL_TIMEOUT_SECONDS": "5",
+    "ANALYZE_TIMEOUT_SECONDS": "8",
+    "KSURE_FAILURE_COOLDOWN_SECONDS": "2"
+   },
+   "started": "2026-12-14 13:35 KST",
+   "load_average_at_start": "2.17 2.63 2.74",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "ok",
+     "first": {
+      "status": 200,
+      "seconds": 0.018,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 8,
+     "upstream_calls_settled": 8,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 200,
+      "seconds": 2.514,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 2,
+     "upstream_calls_settled": 2,
+     "second": {
+      "status": 200,
+      "seconds": 0.006,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 200,
+      "seconds": 1.517,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 3,
+     "upstream_calls_settled": 3,
+     "second": {
+      "status": 200,
+      "seconds": 0.005,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http429",
+     "first": {
+      "status": 200,
+      "seconds": 0.004,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.011,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "mock",
+      "mock"
+     ]
+    },
+    {
+     "scenario": "http401",
+     "first": {
+      "status": 200,
+      "seconds": 0.042,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.018,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "quota",
+     "first": {
+      "status": 200,
+      "seconds": 0.005,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.005,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "malformed",
+     "first": {
+      "status": 200,
+      "seconds": 0.004,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.009,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "partial",
+     "first": {
+      "status": 200,
+      "seconds": 0.013,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 10,
+     "upstream_calls_settled": 10,
+     "second": {
+      "status": 200,
+      "seconds": 0.005,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "empty",
+     "first": {
+      "status": 200,
+      "seconds": 0.009,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 1,
+     "upstream_calls_settled": 1,
+     "second": {
+      "status": 200,
+      "seconds": 0.004,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p2b-before-fast",
+   "code": "f583a2f",
+   "profile": "fast",
+   "profile_env_override": {
+    "KSURE_CONNECT_TIMEOUT_SECONDS": "1",
+    "KSURE_READ_TIMEOUT_SECONDS": "1",
+    "KSURE_MAX_RETRIES": "2",
+    "KSURE_COLD_TOTAL_TIMEOUT_SECONDS": "3",
+    "KSURE_TOTAL_TIMEOUT_SECONDS": "5",
+    "ANALYZE_TIMEOUT_SECONDS": "8",
+    "KSURE_FAILURE_COOLDOWN_SECONDS": "2"
+   },
+   "started": "2026-12-14 13:36 KST",
+   "load_average_at_start": "3.02 2.80 2.79",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "ok",
+     "first": {
+      "status": 200,
+      "seconds": 0.016,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 8,
+     "upstream_calls_settled": 8,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "live",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 503,
+      "seconds": 8.003,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 5,
+     "upstream_calls_settled": 12,
+     "second": {
+      "status": 503,
+      "seconds": 8.006,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 12,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 503,
+      "seconds": 8.002,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 16,
+     "upstream_calls_settled": 24,
+     "second": {
+      "status": 503,
+      "seconds": 8.013,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 24,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http429",
+     "first": {
+      "status": 503,
+      "seconds": 8.002,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 16,
+     "upstream_calls_settled": 24,
+     "second": {
+      "status": 503,
+      "seconds": 8.003,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 24,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http401",
+     "first": {
+      "status": 503,
+      "seconds": 8.004,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 16,
+     "upstream_calls_settled": 24,
+     "second": {
+      "status": 503,
+      "seconds": 8.007,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 24,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "quota",
+     "first": {
+      "status": 200,
+      "seconds": 0.052,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 40,
+     "upstream_calls_settled": 40,
+     "second": {
+      "status": 200,
+      "seconds": 0.027,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 40,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "malformed",
+     "first": {
+      "status": 200,
+      "seconds": 0.028,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 40,
+     "upstream_calls_settled": 40,
+     "second": {
+      "status": 200,
+      "seconds": 0.031,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 40,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "partial",
+     "first": {
+      "status": 200,
+      "seconds": 0.037,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 40,
+     "upstream_calls_settled": 40,
+     "second": {
+      "status": 200,
+      "seconds": 0.042,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 40,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "empty",
+     "first": {
+      "status": 200,
+      "seconds": 0.005,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 4,
+     "upstream_calls_settled": 4,
+     "second": {
+      "status": 200,
+      "seconds": 0.005,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 4,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p2b-after-default",
+   "code": "ecf3f50",
+   "profile": "default",
+   "profile_env_override": {},
+   "started": "2026-12-14 13:38 KST",
+   "load_average_at_start": "3.97 3.64 3.17",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 200,
+      "seconds": 15.017,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 2,
+     "upstream_calls_settled": 2,
+     "second": {
+      "status": 200,
+      "seconds": 0.017,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "mock",
+      "mock"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 200,
+      "seconds": 1.528,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_at_response": 3,
+     "upstream_calls_settled": 3,
+     "second": {
+      "status": 200,
+      "seconds": 0.003,
+      "data_status": "mock",
+      "fallback_reason": "upstream_cooldown"
+     },
+     "upstream_calls_second": 0,
+     "recovery": [
+      "mock",
+      "mock"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "p2b-before-default",
+   "code": "f583a2f",
+   "profile": "default",
+   "profile_env_override": {},
+   "started": "2026-12-14 13:40 KST",
+   "load_average_at_start": "4.11 3.75 3.25",
+   "python": "3.11.18",
+   "results": [
+    {
+     "scenario": "hang",
+     "first": {
+      "status": 503,
+      "seconds": 60.049,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 5,
+     "upstream_calls_settled": 10,
+     "second": {
+      "status": 200,
+      "seconds": 0.01,
+      "data_status": "mock",
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 2,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    },
+    {
+     "scenario": "http500",
+     "first": {
+      "status": 503,
+      "seconds": 60.003,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_at_response": 119,
+     "upstream_calls_settled": 120,
+     "second": {
+      "status": 503,
+      "seconds": 60.003,
+      "data_status": null,
+      "fallback_reason": null
+     },
+     "upstream_calls_second": 120,
+     "recovery": [
+      "live",
+      "live"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -80,8 +80,32 @@
 
 ## D6. 바꾸지 않은 것
 
-- per-IP 요청 제한은 Render 같은 프록시 뒤에서는 `request.client.host` 가 프록시 주소일 수 있다(uvicorn 의
-  `--forwarded-allow-ips` 설정 필요). 배포 설정 변경이라 제안으로만 남긴다.
+- per-IP 요청 제한은 Render 같은 프록시 뒤에서는 `request.client.host` 가 프록시 주소가 된다. uvicorn 은
+  `--forwarded-allow-ips`(또는 환경변수 `FORWARDED_ALLOW_IPS`, 기본 `127.0.0.1`)에 든 주소에서 온 요청의
+  `X-Forwarded-For` 만 믿기 때문이다. 로컬 uvicorn 으로 재현했다(분당 3회 제한, [verification.md 7절](./verification.md#7-프록시-뒤-ip별-요청-제한-합성)):
+  프록시를 신뢰하지 않으면 서로 다른 사용자 4명의 4번째 요청이 429, 프록시를 신뢰하면 4명 모두 200,
+  `*`(모두 신뢰)로 두면 uvicorn 이 헤더의 **맨 왼쪽 값**을 쓰므로 한 사용자가 그 값을 바꿔 보내 제한을 피할 수 있었다.
+  그래서 시작 명령에 `--forwarded-allow-ips='*'` 를 넣지 않았다. Render 프록시의 주소 범위를 확인하지 못했기
+  때문에(미검증) 배포 설정(`render.yaml`·`Procfile`·`Dockerfile`)도 바꾸지 않고, 확인한 범위를 대시보드의
+  `FORWARDED_ALLOW_IPS` 에 넣는 방법을 `.env.example` 에 적었다. 이 동작은 `tests/test_forwarded_ips.py` 가 고정한다.
 - 요청 타임아웃(`asyncio.wait_for`)이 나도 스레드풀 안의 파이프라인은 끝까지 돈다(스레드는 취소할 수 없음).
   이번 변경으로 콜드 조회가 예산 안에서 끝나 그 시간이 짧아졌지만, 구조적 한계는 그대로다.
 - KOTRA·EXIM 실연동은 구현하지 않았다(키 없음, 신규 기능). 대신 응답·화면·README 에 예시 데이터임을 명시했다.
+
+## D7. 위험 수준 표시와 점수가 같은 규칙으로 `riskIdx` 를 읽게 함 (2단계)
+
+- **문제**: 점수 산식(`score_engine.parse_risk_index`)은 `2`·`"2"`·`"RI2"` 를 모두 2등급으로 읽지만, 화면의 위험 수준
+  (`public_data_service._map_risk_index_to_level`)은 `float()` 만 써서 `"RI2"` 형식이면 등급과 무관하게 항상 `Medium` 이었다.
+  공공데이터포털 명세상 실제 API 의 `riskIdx` 는 정수라 실데이터 경로에는 영향이 없었을 것으로 보이지만(실 API 미확인),
+  모의 서버·테스트 데이터(`"RI2"` 형식)에서는 "RI4 인데 Medium" 같은 불일치가 생겼다.
+- **선택**: 표시 쪽도 `parse_risk_index` 를 쓴다. 점수는 바뀌지 않는다.
+- **대안**: 모의 서버를 정수로 바꾸기 — 실제 응답이 문자열로 올 가능성까지 막아 주지 못해 함께 고치지 않았다.
+
+## D8. 화면의 남은 고정 '연결됨' 표시를 실제 상태에 맞춤 (2단계)
+
+- Playwright 로 키 없음·모의 K-SURE 정상·모의 K-SURE 401 세 경우를 띄워 보니, 1단계 이후에도 실제 상태와 무관한 표시가
+  남아 있었다: 국가별 리스크 카드의 `K-SURE API` 배지, 헤더의 "Connected with K-SURE", 첫 화면의 "Connected Public Data",
+  PDF 의 "MOCK 상태의 K-SURE 공공데이터가 최종 점수에 실제 반영되었습니다", 예시 위험값에도 붙는 "K-SURE 위험등급".
+  모두 `/api/ready` 상태나 국가별 `data_source`·`provenance` 를 따르게 바꿨다. 헤더 그림의 국가 점수(92·84·78)는 장식용
+  고정값이라 "예시 화면 · 실제 분석 결과 아님" 표시를 붙였다. 레이아웃·색 체계는 바꾸지 않았다.
+- 바꾸지 않은 것: 분석 전 안내 배너의 "K-SURE Ready / KOTRA Expandable" 은 기능 구조 설명이라 그대로 두었다.
