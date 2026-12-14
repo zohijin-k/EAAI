@@ -5,7 +5,7 @@
 중소기업이 기업 정보(규모·산업·제품·수출 경험·관심 국가)를 입력하면, 후보 국가별 수출 적합도를 계산해
 추천 국가와 진입 전략·로드맵을 보여 주는 수출 의사결정 지원 서비스입니다.
 한국무역보험공사(K-SURE) **국가별 업종별 위험지수** OpenAPI 를 점수에 반영하도록 구현했고, 전략 문장은 선택적으로
-LLM(OpenRouter)이 작성합니다.
+LLM(OpenRouter)이 작성합니다. 개인 프로젝트로 기획·설계·개발했으며 AI 코딩 도구를 활용했습니다.
 
 | 구분 | 현재 상태 |
 |---|---|
@@ -14,6 +14,9 @@ LLM(OpenRouter)이 작성합니다.
 | 고도화 이후 실제 K-SURE API 재검증 | **하지 않음** [미검증]. 공식 명세와 로컬 모의 서버(합성 응답)로만 시험했습니다. 실제 호출 확인은 이후에 따로 진행합니다 |
 | 실제 LLM(유료) 호출 검증 | **하지 않음** [미검증]. 기본값은 `AI_MODE=mock`(결정적 템플릿)입니다 |
 | KOTRA·한국수출입은행(EXIM) | **미연동.** 어댑터는 빈 값을 돌려주는 자리표시자이고, 시장·인증·환율 값은 코드 안의 예시 데이터입니다 |
+| 운영 웹 데모 | **공개 보류.** 백엔드를 다시 배포하고 검증한 뒤 공개합니다 |
+
+KOTRA·EXIM 을 실시간 연동한 서비스로 소개하지 않습니다. 실제 데이터를 쓰려면 발급받은 키와 이용 목적에 맞는 활용 신청이 필요합니다.
 
 수상 증빙: [docs/awards/](./docs/awards/)
 
@@ -97,8 +100,11 @@ pip install -r requirements.txt
 cp .env.example .env            # 키는 .env 에만 넣고 커밋하지 않습니다
 python -m uvicorn main:app --port 8001
 
-# 프런트엔드
-cd frontend && npm install && cp .env.example .env && npm run dev   # http://127.0.0.1:5173
+# .env 값과 관계없이 외부 API 호출 없이 띄우려면
+AI_MODE=mock PUBLIC_DATA_MODE=mock ENABLE_STARTUP_WARMUP=false python -m uvicorn main:app --host 127.0.0.1 --port 8001
+
+# 프런트엔드 (별도 터미널)
+cd frontend && npm ci && cp .env.example .env && npm run dev   # http://127.0.0.1:5173
 ```
 
 | 주소 | 용도 |
