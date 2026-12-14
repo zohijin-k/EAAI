@@ -579,9 +579,13 @@ def _normalize_exchange_data_from_real_sources(
 
 
 def _map_risk_index_to_level(risk_index: Any) -> str:
-    try:
-        value = float(risk_index)
-    except (TypeError, ValueError):
+    # 공공데이터포털 명세상 riskIdx 는 정수(1~5)지만, "RI2" 같은 문자열도 점수 산식
+    # (score_engine.parse_risk_index)과 같은 규칙으로 읽어 위험 수준 표시와 점수가 어긋나지 않게 한다.
+    # 이전에는 float("RI2") 가 실패해 위험등급과 무관하게 항상 "Medium" 이 됐다.
+    from services.score_engine import parse_risk_index
+
+    value = parse_risk_index(risk_index)
+    if value is None:
         return "Medium"
 
     if value <= 2:
