@@ -68,7 +68,21 @@ def summarize(runs):
     }
 
 
+def load_env(path=os.path.join(ROOT, ".env")):
+    """`.env` 의 AI 설정을 읽되, 공공데이터는 항상 mock 으로 고정한다.
+
+    이전에는 키 확인이 `.env` 를 읽기 전에 일어나 `.env` 에만 키를 둔 경우 실행을 거부했다.
+    `.env` 에 PUBLIC_DATA_MODE=real 이 있어도 이 평가는 LLM 만 재므로 K-SURE 호출을 만들지 않는다.
+    이미 설정된 환경변수는 덮어쓰지 않는다(python-dotenv 기본 동작).
+    """
+    from dotenv import load_dotenv
+
+    load_dotenv(path)
+    os.environ["PUBLIC_DATA_MODE"] = "mock"
+
+
 def main():
+    load_env()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--dry-run", action="store_true", help="AI_MODE=mock 으로 외부 호출 없이 실행")
@@ -77,7 +91,6 @@ def main():
     parser.add_argument("--include-text", action="store_true")
     args = parser.parse_args()
 
-    os.environ.setdefault("PUBLIC_DATA_MODE", "mock")
     os.environ["ENABLE_STARTUP_WARMUP"] = "false"
     os.environ.setdefault("LOG_LEVEL", "WARNING")
     if args.dry_run:
@@ -88,7 +101,8 @@ def main():
             return 2
         calls = args.runs * len(DEFAULT_INPUTS) * 2
         if not args.yes:
-            print("최대 %d회의 OpenRouter 호출이 발생합니다. 진행하려면 --yes 를 붙이세요." % calls)
+            print("최대 %d회의 OpenRouter 호출이 발생합니다(모델 %s). 예상 비용 산정은 docs/verification.md 5절. "
+                  "진행하려면 --yes 를 붙이세요." % (calls, os.getenv("OPENAI_MODEL", "openai/gpt-4o-mini")))
             return 2
 
     import main as app_main

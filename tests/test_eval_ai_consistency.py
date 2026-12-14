@@ -28,3 +28,21 @@ def test_summarize_measures_variation_and_failures():
     assert m["fallback_reasons"] == {"openrouter_timeouterror": 1}
     assert 0 < m["summary_similarity_min"] < m["summary_similarity_mean"] < 1
     assert 0 <= m["summary_number_agreement_mean"] < 1
+
+
+def test_load_env_reads_dotenv_but_forces_mock_public_data(tmp_path, monkeypatch):
+    # .env 에만 키를 둔 경우에도 실행되고, PUBLIC_DATA_MODE=real 이어도 K-SURE 를 부르지 않게 mock 으로 고정.
+    from eval_ai_consistency import load_env
+
+    for name in ("AI_MODE", "OPENAI_API_KEY", "PUBLIC_DATA_MODE"):
+        monkeypatch.delenv(name, raising=False)
+    env_file = tmp_path / ".env"
+    env_file.write_text("AI_MODE=real\nOPENAI_API_KEY=synthetic-eval-key\nPUBLIC_DATA_MODE=real\n", encoding="utf-8")
+    load_env(str(env_file))
+    try:
+        assert os.environ["AI_MODE"] == "real"
+        assert os.environ["OPENAI_API_KEY"] == "synthetic-eval-key"
+        assert os.environ["PUBLIC_DATA_MODE"] == "mock"
+    finally:
+        for name in ("AI_MODE", "OPENAI_API_KEY", "PUBLIC_DATA_MODE"):
+            os.environ.pop(name, None)
