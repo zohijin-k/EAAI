@@ -5,7 +5,7 @@ const STEPS = [
   { id: "company", label: "Company Agent", icon: "🏢", desc: "기업 프로파일 분석 · 수출 준비도 평가" },
   { id: "market", label: "Market Agent", icon: "📊", desc: "후보 국가 시장 탐색 · 경쟁 환경 분석" },
   { id: "score", label: "Score Engine", icon: "⭐", desc: "Export Suitability Score 산출" },
-  { id: "risk", label: "Risk Agent", icon: "🛡", desc: "국가별 리스크 지수 분석 · K-SURE API 연동" },
+  { id: "risk", label: "Risk Agent", icon: "🛡", desc: "국가별 리스크 지수 분석 · K-SURE 또는 예시 위험등급" },
   { id: "regulation", label: "Regulation Agent", icon: "📋", desc: "인증/규제 요구사항 정리" },
   { id: "strategy", label: "Strategy Agent", icon: "🎯", desc: "시장진입 전략 · 로드맵 수립" },
   { id: "summary", label: "AI Summary", icon: "🤖", desc: "Executive Summary 생성" },

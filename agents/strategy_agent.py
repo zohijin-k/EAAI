@@ -213,7 +213,7 @@ def _build_mock_ai_strategy(
         "certification_actions": certifications,
         "phased_roadmap": roadmap,
         "evidence_notes": ["K-SURE/공공데이터 상태: %s" % data_status],
-        "assumptions": ["KOTRA와 EXIM 정보는 현재 mock 데이터 범위입니다."],
+        "assumptions": ["KOTRA·EXIM 은 미연동이라 시장·인증·환율 정보는 예시(mock) 데이터입니다."],
     }
 
 
@@ -266,7 +266,7 @@ def _build_ai_trace_message(ai_result: Dict[str, object]) -> str:
 
 def _build_public_data_trace_message(public_data_mode: str) -> str:
     if public_data_mode == "real":
-        return "Public Data Service ready for real mode"
+        return "Public Data Service in real mode (K-SURE only; KOTRA/EXIM not connected)"
     return "Public Data Service executed in mock mode"
 
 
