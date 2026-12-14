@@ -18,7 +18,7 @@ cd frontend && npm run build # tsc -b + vite build
 
 | 구분 | 원래 커밋 `f583a2f` | 1단계 끝 `ecf3f50` | 2단계 끝 `e8b77ed` | 3단계 끝 | 4단계(공개 준비) | K-SURE 전체 조회 수정(10절) |
 |---|---|---|---|---|---|---|
-| pytest | 50 passed | 89 passed (3회 반복 모두 통과) [실측] | 99 passed [실측] | 102 passed [실측] | 102 passed, 16.40s [실측] | 131 passed, 27.1s [실측] |
+| pytest | 50 passed | 89 passed (3회 반복 모두 통과) [실측] | 99 passed [실측] | 102 passed [실측] | 102 passed, 16.40s [실측] | 132 passed, 27.3s [실측] |
 | `npm run build` | 성공 | 성공 [실측] | 성공 [실측] | 성공 [실측] | 성공 [실측] | 성공 [실측] |
 
 2단계 시작 전(`ecf3f50`, 2026-12-14 00:30)에 같은 명령으로 다시 돌려 89 passed·빌드 성공을 확인한 뒤 작업했다.
@@ -334,9 +334,10 @@ README 정정 PR #1(`portfolio/readme-review`, `9311e12`)을 merge 커밋으로 
 ## 10. 실제 K-SURE API 확인 (2026-12-15) [실제 API]
 
 이 절의 **[실제 API]** 는 공공데이터포털 실제 엔드포인트(`apis.data.go.kr/B552696/ksight/riskindex`)에 저장소 소유자의
-인증키로 보낸 요청의 결과다. 두 번 승인받아 각각 최대 2회씩, 모두 4회 호출했다. 다른 실제 호출(앱 실행·웜업·재시도)은 없었다.
+인증키로 보낸 요청의 결과다. 세 번 승인받아 각각 최대 2회씩, 모두 6회 호출했다. 다른 실제 호출(앱 실행·웜업·재시도)은 없었다.
 결과 파일은 저장소 밖(작업용 임시 폴더)에만 두었고 커밋하지 않았다. 남긴 것은 상태·건수·매칭 판정·국가/업종 **이름과 코드**뿐이고,
-위험지수 값과 응답 원본은 남기지 않았다. 두 결과 파일과 화면 출력에서 키 문자열은 0건이었다(파일 내용 검색).
+위험지수 값과 응답 원본은 남기지 않았다. 세 결과 파일과 화면 출력·로그에서 키 문자열은 0건이었다(파일 내용 검색).
+예외: 10-7 의 분석 화면 캡처에는 앱이 계산한 국가별 위험등급(RI1~RI5) 몇 개가 화면에 보인다.
 
 ### 10-1. 1차 확인 (00:18 KST, 이전 판 스크립트, 호출 2회) — 문제 발견
 
@@ -371,7 +372,7 @@ README 정정 PR #1(`portfolio/readme-review`, `9311e12`)을 merge 커밋으로 
 ### 10-3. 모의 서버 확인 [합성]
 
 실제 호출 전에 로컬 모의 서버(`scripts/mock_ksure_server.py`, 합성 데이터)로 고정했다. `tests/test_ksure_full_scan.py` (22개),
-`tests/test_verify_ksure_key.py` (13개), 기존 테스트 갱신.
+`tests/test_verify_ksure_key.py` (14개), 기존 테스트 갱신.
 
 | 시나리오 | 확인한 것 |
 |---|---|
@@ -387,10 +388,8 @@ README 정정 PR #1(`portfolio/readme-review`, `9311e12`)을 merge 커밋으로 
 | 확인 스크립트 | 호출 상한 2회(재시도 0회): 401·500·한도초과는 1회, 2회차 무응답은 2회에서 멈춤, `--max-calls 3` 거부 |
 
 화면 확인 [합성]: 로컬 모의 K-SURE(합성 1,994행, 베트남의 식료품 업종 행을 뺌)를 띄우고 앱을 `PUBLIC_DATA_MODE=real` 로 그 주소에
-붙여 캡처했다. 추천 국가 설명이 "K-SURE 위험등급 RI3(업종 미일치 · 국가 대표 위험지수, 위험점수 65)"로 나오고, 업종명을 쓰지 않는다.
-**화면의 "K-SURE LIVE" 배지와 등급은 합성 데이터이며 실제 K-SURE 값이 아니다.** 캡처 중 브라우저의 외부 요청 0건.
-
-<img src="./screenshots/industry-label-mockserver-desktop.png" width="640" alt="[합성] 로컬 모의 K-SURE 서버의 합성 데이터로 실행한 분석 결과. 베트남 추천 설명에 업종 미일치 · 국가 대표 위험지수 표시">
+붙여 캡처했다. 추천 국가 설명이 "K-SURE 위험등급 RI3(업종 미일치 · 국가 대표 위험지수, 위험점수 65)"로 나오고, 업종명을 쓰지 않았다.
+합성 데이터인데 "K-SURE LIVE" 배지가 보여 오해를 살 수 있어, 같은 표시를 실데이터로 찍은 10-7 화면으로 바꾸고 이 이미지는 뺐다.
 
 ### 10-4. 2차 확인 (00:46 KST, 수정 후 스크립트, 호출 2회) — 운영 조회 경로 그대로
 
@@ -422,8 +421,7 @@ README 정정 PR #1(`portfolio/readme-review`, `9311e12`)을 merge 커밋으로 
 
 - `COUNTRY_MAP` 의 UAE 를 실제 응답에서 확인한 값으로 바꿨다: 이름 `아랍에미리트 연합`, 코드 `AE`. 비슷한 표기를 추측해 넣지 않았고
   (`아랍에미리트` 단독 표기는 이제 매칭하지 않음), 이 값을 고정하는 테스트를 추가했다.
-- **UAE 매핑 수정 뒤의 실제 호출은 하지 않았다** [미검증]. 승인된 2회를 2차 확인에 썼다. 2차 확인 결과로 보아 UAE 는 이름으로
-  찾아질 것으로 예상하지만, UAE 의 5개 업종 매칭 결과는 실제 응답으로 확인하지 못했다. 확인하려면 8-2 의 3)을 한 번 더 실행한다(2회).
+- 이 시점에는 UAE 매핑 수정 뒤의 실제 호출을 하지 않았다. 추가 승인(2회)을 받아 10-7 에서 확인했다.
 - 매핑 밖 국가(독일 등)는 지금처럼 예시 데이터로 대체되고 사유가 표시된다.
 
 ### 10-6. 수정 후 최종 확인 (2026-12-15 00:55, load average 2.79) [실측]
@@ -437,5 +435,70 @@ README 정정 PR #1(`portfolio/readme-review`, `9311e12`)을 merge 커밋으로 
 | `scripts/score_grid_snapshot.py --compare` (원래 커밋 `f583a2f` 대비, mock) | 420개 입력 중 점수 변화 0, 추천 변화 0 |
 | `scripts/production_smoke_test.py` (로컬 uvicorn, mock) | 10/10 |
 | `scripts/verify_ksure_key.py --dry-run` | 키 있음(값 출력 없음), 외부 호출 0회, 합성 1,994행으로 4개국 발견·파이프라인 live 4 |
-| 분석 결과 화면 재캡처 (`docs/screenshots/analysis-result-*.png`) | 9절과 같은 방법(mock, 키 비움). 추천 Vietnam 75점, K-SURE DEMO, 외부 요청 0건. mock 화면은 이번 수정으로 바뀌는 부분이 없다 |
+| 분석 결과 화면 재캡처 (`docs/screenshots/analysis-result-*.png`) | 9절과 같은 방법(mock, 키 비움). 추천 Vietnam 75점, K-SURE DEMO, 외부 요청 0건. (10-7 에서 화면 문구를 바꾼 뒤 다시 찍었다) |
+
+### 10-7. 3차 확인 (01:05 KST, UAE 매핑 수정 후, 호출 2회) — 4개국 × 5업종, 캐시 보호, 실데이터 화면
+
+`python scripts/verify_ksure_key.py --yes --json <저장소 밖> --serve-port 8001` (read 30초·전체 90초로 늘려 실행).
+
+| 호출 | 요청 `numOfRows` | HTTP | resultCode | 받은 행 / totalCount | 걸린 시간 |
+|---|---|---|---|---|---|
+| 1 | 1000 | 200 | `"0"` | 1,000 / 1,994 | 0.66초 |
+| 2 | 2193 | 200 | `"0"` | 1,994 / 1,994 | 0.76초 |
+
+- 조회 완료(`complete: true`), 캐시 1,994행, 조회·파이프라인 중 막힌 추가 호출 0회. `/api/ready` 값(`ready_after_scan`):
+  `state: live`, `rows_cached: 1994`, `cache_total_count: 1994`, `last_scan.complete: true`, `requests: 2`.
+- 매핑 국가 **4/4**. UAE 는 이름 `아랍에미리트 연합` 으로 찾았다(33행).
+
+| 분석 국가 | 매칭 | 행 수 | 식료품(10) | 화학(20) | 섬유(13) | 기계(29) | 전자(26) |
+|---|---|---|---|---|---|---|---|
+| United States | 이름 | 53 | 업종명 | 코드 | 코드 | 업종명 | 코드 |
+| Vietnam | 이름 | 35 | 업종명 | 코드 | 코드 | 업종명 | 코드 |
+| United Arab Emirates | 이름 | 33 | 업종명 | 코드 | **국가 대표값** | 업종명 | 코드 |
+| Japan | 이름 | 43 | 업종명 | 코드 | 코드 | 업종명 | 코드 |
+
+- 20칸 중 19칸이 실제 업종 행과 맞았다(업종명 8, KSIC 코드 11). UAE 에는 섬유제품 제조업(13) 행이 없었다(UAE 업종 목록에 13 없음).
+  이 경우 국가 대표 위험지수를 쓰고 "업종 미일치 · 국가 대표 위험지수"로 표시한다.
+- 받은 데이터로 돌린 파이프라인(입력 식료품): 4개국 모두 `live`, 업종 매칭 `exact_name`, 대체 사유 없음.
+
+**캐시 보호 (실데이터, 외부 호출 0회)** — 받은 1,994행 캐시를 둔 채 갱신을 두 번 더 시도했다.
+
+| 시도 | 방법 | 결과 |
+|---|---|---|
+| 부분 응답 | 페이지 조회 함수를 바꿔 받은 행의 3/4(1,495행)만, `totalCount` 1,994 그대로 돌려줌(네트워크 없음) | 갱신 거부(`count_mismatch`), 캐시 객체 그대로, `state: live`, `rows_cached: 1994` |
+| 조회 실패 | 운영 경로 그대로 시도, 호출 카운터가 네트워크에 나가기 전에 차단 | 갱신 거부, 캐시 그대로, `state: live`, `rows_cached: 1994`. 이 확인 중 실제 호출 0회(차단 1회) |
+
+시도 뒤 `/api/ready` 는 `rows_cached: 1994` 를 유지하면서 `last_scan.complete: false`·`last_error` 로 마지막 시도가 실패했음을 보여 준다.
+
+**API 키 노출** — 결과 파일·표준 출력·표준 오류(로그 포함) 세 파일에서 키 문자열 0건(파일 내용 검색). 로그에는 건수·실패 분류만 남았다.
+
+**실데이터 분석 화면** — 확인이 끝난 뒤 같은 프로세스가 받은 데이터를 메모리에만 둔 채 로컬 앱을 띄웠다(호출 카운터 상한 = 이미 쓴 2회,
+캐시 파일 저장 끔). `vite preview` 로 Playwright Chromium 1440×900·390×844 캡처. 캡처 중 K-SURE 추가 호출 시도 0회(로그 없음),
+브라우저 외부 요청 0건. LLM 은 부르지 않았다(`AI_MODE=mock`, 응답 `provenance.ai_generated_fields` 빈 목록).
+
+- 이번에 화면 문구를 상태에 맞게 바꿨다: 예전에는 `AI_MODE=mock` 이어도 "AI Generated", "Generated by Multi-Agent AI" 로 적혀 LLM 문장처럼
+  읽혔고, 왼쪽 안내 배지는 상태와 무관하게 "K-SURE 키 필요"였다. 지금은 "AI MOCK · 템플릿" 배지와 "AI 문장: 결정적 템플릿(AI_MODE=mock,
+  LLM 미호출)"(LLM 이 쓴 필드가 있을 때만 "LLM 생성"), 안내 배지는 `/api/ready` 상태에 따라 "K-SURE 실데이터"/"K-SURE 예시 데이터"와 "AI mock 템플릿".
+- 입력 food·kimchi·United States: 추천 United Arab Emirates 76점, 설명 "K-SURE 식료품 제조업 위험등급 RI2(위험점수 85)". 같은 입력의
+  예시 데이터 결과(Vietnam 75점)와 다른 것은 위험등급이 실데이터로 바뀌었기 때문이다(시장 지표는 둘 다 예시 값).
+- 입력 textile·fabric·United Arab Emirates: 추천 UAE 76점, 설명 "K-SURE 위험등급 RI2(업종 미일치 · 국가 대표 위험지수, 위험점수 85)".
+  다른 국가는 "섬유제품 제조업; 의복제외 (업종 코드 일치)".
+- 375×812 안내 배너 가로 넘침 0px(실데이터·예시 데이터 모두).
+
+<img src="./screenshots/analysis-result-ksure-real-desktop.png" width="640" alt="K-SURE 실데이터와 AI mock 템플릿 분석 결과. UAE 76점, K-SURE LIVE·AI MOCK 템플릿 배지">
+<img src="./screenshots/analysis-result-ksure-real-textile-desktop.png" width="640" alt="K-SURE 실데이터, textile 입력. UAE 설명에 업종 미일치 · 국가 대표 위험지수">
+
+실제 API 로 확인하지 못한 것: 실제 서버의 장애 응답(401·429·5xx·타임아웃)과 서버 쪽 행 수 제한, 조회 중 총건수 변경. 일부러 만들 수 없어 10-3 의 모의 서버로만 확인했다.
+
+### 10-8. 병합 전 최종 확인 (2026-12-15 01:07, load average 2.21) [실측]
+
+실제 K-SURE 호출 0회(10-7 의 2회 이후), 유료 LLM 호출 0회.
+
+| 확인 | 결과 |
+|---|---|
+| `python -m pytest -q` | 132 passed, 1 warning (기존 starlette/anyio DeprecationWarning), 27.3초. 10-7 의 캐시 보호·`--serve-port` 시험 포함 |
+| `cd frontend && npm run build` | 성공, 1.75초 |
+| `scripts/score_grid_snapshot.py --compare` (원래 커밋 `f583a2f` 대비, mock) | 420개 입력 중 점수 변화 0, 추천 변화 0 |
+| `scripts/verify_ksure_key.py --dry-run` | 외부 호출 0회 |
+| 예시 데이터 화면 재캡처 (`analysis-result-desktop.png`·`-mobile.png`) | 바뀐 문구로 다시 찍음(mock, 키 비움). 추천 Vietnam 75점, "K-SURE 예시 데이터"·"AI MOCK · 템플릿", 외부 요청 0건 |
 
