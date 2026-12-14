@@ -81,7 +81,7 @@ K-SURE 매핑 국가는 미국·베트남·아랍에미리트·일본 4개다(`k
 | 5개 에이전트(Company→Market→Risk→Regulation→Strategy) 순차 분석 | 5개 에이전트 + Score Engine + Reviewer Agent(`agents/`) | 일치 (Reviewer 는 포스터에 없음) |
 | 공공데이터: (KOTRA) 해외시장뉴스 | `kotra_adapter.fetch_market_news` 는 `[]` 반환 | **불일치 — 미연동** |
 | 공공데이터: (KOTRA) 국가정보 | `kotra_adapter.fetch_country_info` 는 `[]` 반환 | **불일치 — 미연동** |
-| 공공데이터: (K-SURE) 국가별 업종별 위험지수 OpenAPI | `ksure_adapter` 가 `riskindex` 호출 | 일치 (실데이터 모드 + 키 + 4개국 조건). 연동 코드는 제출본부터 있음. 제출 당시 실제 응답 기록은 저장소에 없고, 2026-12 고도화 이후 실제 API 재검증은 하지 않음(모의 서버로만 시험) |
+| 공공데이터: (K-SURE) 국가별 업종별 위험지수 OpenAPI | `ksure_adapter` 가 `riskindex` 호출 | 일치 (실데이터 모드 + 키 + 4개국 조건). 연동 코드는 제출본부터 있음. 제출 당시 실제 응답 기록은 저장소에 없음. 2026-12-15 실제 API 로 전체 1,994행·4개국 매핑을 확인했고(verification.md 10절), 운영 배포에서도 같은 결과를 확인(11절). 장애 응답은 모의 서버로만 시험 |
 | 타 기관 데이터: OpenAI GPT API | OpenAI Python SDK 로 OpenRouter 를 호출, 기본 모델 `openai/gpt-4o-mini`, 기본값 `AI_MODE=mock` | 부분 일치 (OpenRouter 경유, 기본 꺼짐) |
 | 자체 Multi-Agent 분석 엔진 | `agents/`, `services/score_engine.py` | 일치 |
 | Market Agent: 목표 시장의 시장성과 성장성 분석 | 산식은 있으나 입력은 고정 예시 표 | 부분 일치 (데이터는 예시) |
