@@ -15,10 +15,10 @@ python -m pytest -q          # 외부 네트워크 호출 없음. 모의 서버�
 cd frontend && npm run build # tsc -b + vite build
 ```
 
-| 구분 | 원래 커밋 `f583a2f` | 1단계 끝 `ecf3f50` | 2단계 끝 |
-|---|---|---|---|
-| pytest | 50 passed | 89 passed (3회 반복 모두 통과) [실측] | 99 passed [실측] |
-| `npm run build` | 성공 | 성공 [실측] | 성공 [실측] |
+| 구분 | 원래 커밋 `f583a2f` | 1단계 끝 `ecf3f50` | 2단계 끝 `e8b77ed` | 3단계 끝 |
+|---|---|---|---|---|
+| pytest | 50 passed | 89 passed (3회 반복 모두 통과) [실측] | 99 passed [실측] | 102 passed [실측] |
+| `npm run build` | 성공 | 성공 [실측] | 성공 [실측] | 성공 [실측] |
 
 2단계 시작 전(`ecf3f50`, 2026-12-14 00:30)에 같은 명령으로 다시 돌려 89 passed·빌드 성공을 확인한 뒤 작업했다.
 
@@ -28,12 +28,12 @@ cd frontend && npm run build # tsc -b + vite build
 |---|---|
 | `tests/test_ksure_resilience.py` | 401·한도초과·XML 오류는 1회 호출 후 쿨다운, 429 는 Retry-After 준수, 5xx 는 재시도 후 스캔 중단, 무응답은 콜드 예산 안에서 종료, 장애 중 분석 요청은 200 + 외부 호출 1회, 쿨다운 후 복구, stale 구간에서 반복 요청해도 백그라운드 갱신 1회 |
 | `tests/test_log_redaction.py` | DEBUG 레벨에서도 serviceKey·OpenRouter 키·프롬프트 속 기업 입력값이 로그에 없음(모의 K-SURE, 모의 OpenAI 호환 서버) |
-| `tests/test_data_provenance.py` | mock/실데이터 국가별 라벨과 대체 사유, 예시 데이터의 `last_updated` 가 비어 있음, 입력 해시·데이터셋 지문 |
+| `tests/test_data_provenance.py` | mock/실데이터 국가별 라벨과 대체 사유, 예시 데이터의 `last_updated` 가 비어 있음, 입력 해시·데이터셋 지문. 3단계: KOTRA·EXIM 의 `data_sources` 설명과 `agent_trace` 가 "미연동/not connected"로 적힘 |
 | `tests/test_reproducibility.py` | 점수 = 유리수 참조 구현(2만 건), x.5 경계 사례, 골든 점수, 20회 반복 동일, 해시 시드가 다른 두 프로세스의 420개 결과 바이트 동일 |
 | `tests/test_ai_grounding.py` | 지어낸 수치·후보 밖 국가·추천 국가 누락·인증 누락 검출과 필드 단위 복원, '인도 조건' 오탐 없음, 결정적 문장 420개 오탐 0건, 가짜 OpenRouter 응답으로 파이프라인 끝까지 |
 | `tests/test_eval_ai_consistency.py` | 일관성 평가 스크립트의 집계 로직, `.env` 를 읽되 공공데이터는 mock 으로 고정(2단계) |
 | `tests/test_forwarded_ips.py` (2단계) | 프록시 신뢰 설정에 따른 IP별 요청 제한: 미신뢰 시 사용자들이 한 칸으로 묶임, 신뢰 시 사용자별, `*` 는 위조로 회피 가능, 프록시만 신뢰하면 위조 무시 |
-| `tests/test_verify_ksure_key.py` (2단계) | 실키 확인 스크립트: `--dry-run`·`--yes` 없음은 호출 0회, 정상이면 2회 이내·4개국 확인·파이프라인 live, 401 이면 1회 후 auth, 출력·결과 파일에 키 없음 |
+| `tests/test_verify_ksure_key.py` (2·3단계) | 실키 확인 스크립트: `--dry-run`·`--yes` 없음은 호출 0회, 정상이면 2회 이내·4개국 확인·파이프라인 live, 401 이면 1회 후 auth, 출력·결과 파일에 키 없음. 3단계: `--max-calls 3` 은 호출 전에 거부, 결과 파일에는 상태 코드·건수·필드 존재 여부만(응답 행의 값 없음) |
 | `tests/test_score_engine.py` 추가 1개 (2단계) | `riskIdx` 정수(포털 명세)와 `"RI2"` 문자열을 위험 수준 표시에서도 같은 등급으로 읽음 |
 
 ## 2. 외부 API 장애 시나리오 — `scripts/bench_resilience.py` [합성]
@@ -197,6 +197,21 @@ B-ok 의 모의 서버 호출은 8회(기동 웜업 1회 조회), B-401 은 1회
 PDF 의 "MOCK 상태의 K-SURE 공공데이터가 최종 점수에 실제 반영되었습니다", 예시 위험값의 "K-SURE 위험등급" 문구.
 수정 후 같은 네 경우를 다시 확인한 결과가 위 표다.
 
+**3단계(KOTRA·EXIM 문구)**: 같은 방식으로 A(키 없음, mock)·B-ok(합성 키 + 모의 K-SURE 정상) 두 경우를 수정 전후로 찍었다
+(1440×900 과 375×812, 2026-12-14, load average 8~17 — 다른 작업과 동시 실행). [decisions.md D9](./decisions.md#d9-kotraexim-을-화면에서-미연동으로-적음-3단계)
+
+| 확인 | 수정 전 | 수정 후 |
+|---|---|---|
+| 히어로 줄 | `CONNECTED WITH` K-SURE · KOTRA · EXIM · PUBLIC DATA | `DATA SOURCES` K-SURE · KOTRA 미연동 · EXIM 미연동 · PUBLIC DATA |
+| 오른쪽 위 배지 | K-SURE · KOTRA · EXIM | K-SURE · KOTRA 미연동 · EXIM 미연동 (375px 에서 두 줄, 글자 끊김 없음) |
+| 첫 화면 출처 줄 | Connected Public Data | Public Data Sources |
+| 분석 전 배너 | KOTRA / EXIM 확장 구조 준비 완료 · KOTRA Expandable | KOTRA / EXIM 미연동(예시 데이터) · KOTRA · EXIM 미연동 |
+| 데이터 출처 패널 KOTRA·EXIM | Demo data | 미연동 · Demo data |
+| PDF 공공데이터 표 | K-SURE 항목만 | 마지막 줄 "Market · Certification: 예시(데모) 값 · KOTRA·EXIM 미연동" |
+| K-SURE 상태 표시 | A: DEMO DATA / B-ok: LIVE | 같음 |
+| 화면 문자열 "Connected with"·"Connected Public Data"·"Expandable"·"확장 구조 준비 완료" | 각 1회 | 0회 |
+| 브라우저 콘솔 오류 | 0 | 0 |
+
 ## 7. 프록시 뒤 IP별 요청 제한 [합성]
 
 uvicorn 을 127.0.0.1 에 띄우고(`RATE_LIMIT_PER_MINUTE=3`, mock 모드) `X-Forwarded-For` 를 바꿔 가며 분석 요청을 보냈다.
@@ -214,27 +229,54 @@ uvicorn 을 127.0.0.1 에 띄우고(`RATE_LIMIT_PER_MINUTE=3`, mock 모드) `X-F
 
 ## 8. 실제 K-SURE 키를 넣었을 때의 최소 호출 확인 절차 (`scripts/verify_ksure_key.py`)
 
-이 작업 중에는 키가 없어 실제 K-SURE 로 실행하지 않았다 [미검증]. 모의 서버 대상 동작은 `tests/test_verify_ksure_key.py` 가 고정한다.
+**실제 K-SURE API 응답으로는 아직 검증하지 않았다 [미검증].** 이 작업 중에는 키가 없었고, 실제 호출은 저장소 소유자가
+나중에 직접 하기로 했다. 아래 절차와 해석은 공식 명세와 로컬 모의 서버(`tests/test_verify_ksure_key.py`)를 기준으로 쓴 것이다.
+
+### 8-1. 이용 조건 (공공데이터포털, 2026-12-14 키 없이 열람)
+
+[한국무역보험공사_국가별 업종별 위험지수, 데이터 ID 15132755](https://www.data.go.kr/data/15132755/openapi.do):
+이용허락범위 "이용허락범위 제한 없음"(공공누리 유형 표기 없음), 비용 무료, 개발단계 자동승인, 트래픽 개발계정 5,000
+(포털 표기에 단위 없음, 포털 관례상 일일 호출 수). 자세한 항목은 [data_sources.md 1절](./data_sources.md#1-실제로-호출하는-외부-데이터-k-sure-하나).
+이 확인의 최대 2회는 한도에 비해 무시할 수준이다.
+
+### 8-2. 절차
 
 ```bash
-# 0) 키는 저장소 루트 .env 에만 (git 추적 제외: .gitignore 1행)
-echo 'KSURE_API_KEY=<포털에서 받은 일반 인증키>' >> .env
-# 1) 호출 0회: 키 유무(값은 출력하지 않음)와 계획 확인 + 합성 데이터로 오프라인 경로 시험
+# 0) 공공데이터포털에서 위 데이터셋을 활용신청하고 일반 인증키를 받는다(개발계정, 자동승인).
+# 1) 키는 저장소 루트 .env 에만 넣는다(.gitignore 1행, git 추적 제외). 쉘 기록에 남기지 않으려면 편집기로 넣는다.
+cp .env.example .env          # 이미 있으면 생략
+#    .env 의 KSURE_API_KEY= 뒤에 키를 붙여 넣는다
+git status --short            # .env 가 목록에 나오지 않아야 한다
+# 2) 호출 0회: 키가 읽히는지(key_present, 값은 출력하지 않음)와 호출 계획 확인 + 합성 데이터로 오프라인 경로 시험
 python scripts/verify_ksure_key.py --dry-run
-# 2) 실제 호출(기본 최대 2회). --yes 가 없으면 예상 호출 수만 출력하고 끝난다
+# 3) 실제 호출(최대 2회). --yes 가 없으면 예상 호출 수만 출력하고 끝난다
 python scripts/verify_ksure_key.py --yes --json ksure_check.json
 ```
 
 | 단계 | 외부 호출 | 확인하는 것 |
 |---|---|---|
-| 1회차 | 1 | 운영 코드와 같은 요청(`_request_page_once`, 1페이지 100행)으로 키 유효성·응답 형식·실패 분류(auth/quota/malformed 등) |
-| 2회차 | 0~1 | 1페이지에 매핑 4개국이 다 없을 때만 `numOfRows=전체 건수`(상한 3,000)로 한 번 더 받아 4개국 존재 확인 |
-| 파이프라인 | 0 | 받은 행을 fresh 캐시에 넣고 실제 분석 파이프라인을 돌려 국가별 `data_source` 가 K-SURE·live 인지 확인. 호출 수 상한(기본 2, `--max-calls` 최대 3)을 `requests.get` 감싸기로 강제 |
+| 1회차 | 1 | 운영 코드와 같은 요청(`_request_page_once`, 1페이지 100행)으로 키 유효성·응답 형식·실패 분류 |
+| 2회차 | 0~1 | 1회차가 성공했고 1페이지에 매핑 4개국이 다 없을 때만 `numOfRows=전체 건수`(상한 3,000)로 한 번 더 받아 4개국 존재 확인 |
+| 파이프라인 | 0 | 받은 행을 fresh 캐시에 넣고 실제 분석 파이프라인을 돌려 국가별 `data_source` 가 K-SURE 인지 확인 |
 
-- 결과 파일에는 HTTP 상태 코드, resultCode, 실패 분류, 건수(전체·수신·매핑 국가 수), 날짜로 보이는 필드 값만 남긴다.
-  포털 명세에는 기준일 필드가 없어 `dataset_base_dates` 는 비어 있을 수 있다.
+- 호출 수 상한은 `requests.get` 을 감싸 강제한다. `--max-calls` 는 1 또는 2만 받는다(3 이상은 인자 단계에서 거부, 호출 0회).
+- 결과 파일과 화면 출력에는 HTTP 상태 코드, resultCode, 실패 분류, 건수(전체·수신·매핑 국가 수), 필드 존재 여부(필수 필드
+  `ctryNm`·`biztypNm`·`riskIdx`, 날짜로 보이는 필드의 **이름**)만 남는다. 응답 행의 값(국가명·업종명·등급)은 남기지 않는다.
 - 키는 출력·로그·결과 파일에 쓰지 않는다. 예외 메시지(요청 URL 에 키가 들어갈 수 있음)는 예외 종류 이름만 남기고,
   출력 직전에 키 원문·URL 인코딩형을 다시 지운다.
-- 포털 트래픽 한도(개발계정 5,000)에 비해 2회는 무시할 수준이다. 401·resultCode 20/30 등이 나오면 1회 후 멈춘다.
+- 종료 코드: `0` 행을 받음 / `1` 호출했지만 행을 못 받음 / `2` 호출하지 않음(키 없음 또는 `--yes` 없음).
+
+### 8-3. 결과 해석
+
+| 경우 | 결과에서 보이는 것 | 뜻과 다음 할 일 |
+|---|---|---|
+| 성공 | 종료 코드 0, `calls[0].http_status` 200, `result_code` "00", `rows_received` > 0, `required_fields_present` true, `mapped_countries_found` "4/4", `offline_pipeline.countries_with_ksure_risk` ≥ 1, `upstream_calls_made` 1~2 | 키·형식·파이프라인이 실제 응답으로 동작한다. 이때 비로소 README 의 "실제 K-SURE 응답으로 검증하지 않음"을 바꿀 수 있다 |
+| 키 오류 | 종료 코드 1, 호출 1회. `failure_kind` 가 `auth`(HTTP 401/403 또는 resultCode 20·30·31·32·33) | 키가 틀렸거나 아직 활성화되지 않았거나 이 데이터셋에 활용신청이 안 됐다. 포털 마이페이지에서 신청 상태를 확인한다. 포털이 Encoding/Decoding 두 형태의 키를 보여 주면, 이 코드는 키를 URL 인코딩해 보내므로 Decoding 키를 넣는다 [추정 — 실제 응답으로 확인 안 함] |
+| 한도 초과 | 종료 코드 1, 호출 1회. `failure_kind` 가 `rate_limited`(HTTP 429, `retry_after` 초) 또는 `quota`(resultCode 22) | 개발계정 트래픽 한도를 넘었다. 다시 실행하지 말고 다음 날(또는 `retry_after` 뒤)에 한 번만 다시 한다 |
+| 오류 원인이 본문에만 있음 | 종료 코드 1, 호출 1회. `failure_kind` 가 `malformed`(JSON 이 아님) | 포털은 키 오류·한도 초과를 HTTP 200 + XML 본문으로 돌려주기도 한다. 스크립트는 본문을 남기지 않으므로 키 오류인지 한도 초과인지 구분하지 못한다. 포털 마이페이지의 키 상태·사용량을 먼저 확인한다 |
+| 데이터 형식 불일치 | ① `result_code` "00" 인데 `rows_received` 0 → 응답의 `items` 구조가 코드(`_extract_items`)와 다르다. ② `required_fields_present` false → 필드 이름이 명세와 다르다. ③ `mapped_countries_found` 가 4/4 미만 → 국가명 표기(`ctryNm`)가 매핑표(`ksure_adapter.py:17`)와 다르거나 그 국가가 없다. ④ 행은 받았는데 `countries_with_ksure_risk` 0 → `riskIdx` 값 형식을 점수 엔진이 읽지 못한다 | 코드를 고쳐야 하는 경우다. 해당 응답 한 건을 포털의 "미리보기"로 사람이 확인한 뒤 고친다. 다시 호출하기 전에 남은 횟수(최대 2회)를 확인한다 |
+| 서버 장애 | 종료 코드 1, `failure_kind` 가 `timeout`·`connection`·`http_5xx`·`upstream_error` | 포털 쪽 문제일 가능성이 크다. 시간을 두고 한 번만 다시 한다 |
+
 - 2회차에서 받은 행 수가 전체 건수보다 적으면 포털이 한 번에 줄 수 있는 행 수에 상한이 있다는 뜻이다. 이때 운영 코드의
   "100행 × 최대 10페이지" 범위 밖에 매핑 국가가 있는지 함께 판단해야 한다.
+- 실키로 앱을 띄울 때는 `.env` 에 `PUBLIC_DATA_MODE=real` 도 넣는다(스크립트는 이 값을 스스로 real 로 고정하지만 앱은 `.env` 를 따른다).

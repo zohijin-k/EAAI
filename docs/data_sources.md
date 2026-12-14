@@ -47,11 +47,15 @@ K-SURE 매핑 국가는 미국·베트남·아랍에미리트·일본 4개다(`k
 
 | 화면 위치 | 실데이터일 때 | 예시 데이터일 때 | 기준 |
 |---|---|---|---|
-| 상단 배지, "Connected with", 첫 화면 "Connected Public Data" | `K-SURE LIVE`/`CACHED`, K-SURE 활성 | `K-SURE DEMO DATA`, K-SURE 비활성 | `/api/ready` 의 `ksure.state` |
+| 상단 배지, 히어로 "Data sources" 줄, 첫 화면 "Public Data Sources" | `K-SURE LIVE`/`CACHED`, K-SURE 활성 | `K-SURE DEMO DATA`, K-SURE 비활성 | `/api/ready` 의 `ksure.state` |
+| 같은 자리의 KOTRA·EXIM | 항상 "KOTRA 미연동"·"EXIM 미연동"(비활성) | 같음 | 고정(어댑터가 자리표시자) |
 | 결과 상단 안내문 | 없음 | 대체 사유에 맞는 문장(예: "K-SURE API 응답이 불안정해 위험지수는 데모 데이터로 계산했습니다") | 추천 국가의 `fallback_reason` |
-| 시장·인증 안내문 | 항상 "KOTRA·EXIM 연동 전까지 예시(데모) 값" | 같음 | 고정 |
+| 시장·인증 안내문 | 항상 "시장규모·성장성·경쟁도·인증 요건은 예시(데모) 값입니다(KOTRA·EXIM 미연동)" | 같음 | 고정 |
+| 데이터 출처 패널의 KOTRA·EXIM 카드 | 항상 "미연동 · Demo data" | 같음 | 고정 |
+| 분석 전 배너 | "K-SURE 실데이터 연동 지원 · KOTRA / EXIM 미연동(예시 데이터)" | 같음 | 고정 |
 | 국가별 리스크 카드 배지 | `K-SURE LIVE`/`CACHED` | `DEMO DATA` | 국가별 `provenance.country_risk_sources` |
 | 점수 근거 문장·PDF | "K-SURE 위험등급 RIx" | "데모 위험등급 RIx" | 국가별 `data_source` |
+| PDF 공공데이터 표 | 마지막 줄 "Market · Certification: 예시(데모) 값 · KOTRA·EXIM 미연동" | 같음 | 고정 |
 
 화면 확인은 Playwright 로 했다([verification.md 6절](./verification.md#6-화면-확인-합성)).
 

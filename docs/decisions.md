@@ -109,3 +109,22 @@
   모두 `/api/ready` 상태나 국가별 `data_source`·`provenance` 를 따르게 바꿨다. 헤더 그림의 국가 점수(92·84·78)는 장식용
   고정값이라 "예시 화면 · 실제 분석 결과 아님" 표시를 붙였다. 레이아웃·색 체계는 바꾸지 않았다.
 - 바꾸지 않은 것: 분석 전 안내 배너의 "K-SURE Ready / KOTRA Expandable" 은 기능 구조 설명이라 그대로 두었다.
+  (KOTRA 부분은 3단계 D9 에서 "미연동"으로 바꿨다.)
+
+## D9. KOTRA·EXIM 을 화면에서 "미연동"으로 적음 (3단계)
+
+- **문제**: 첫 화면 히어로의 "Connected with K-SURE · KOTRA · EXIM · Public Data" 줄과 오른쪽 위 K-SURE·KOTRA·EXIM 배지가
+  KOTRA·EXIM 까지 연결된 것처럼 읽혔다. 두 어댑터는 최초 커밋부터 빈 값을 돌려주는 자리표시자다([data_sources.md 3절](./data_sources.md#3-kotraexim-어댑터는-자리표시자다)).
+  같은 인상을 주는 문구가 첫 화면 "Connected Public Data", 분석 전 배너 "KOTRA / EXIM 확장 구조 준비 완료"·"KOTRA Expandable",
+  데이터 출처 패널, API 의 `agent_trace`("KOTRA adapter prepared")와 `data_sources[].description` 에도 있었다.
+- **선택**: 배지·알약의 개수·배치·색은 그대로 두고 글자만 바꿨다. KOTRA·EXIM 은 "KOTRA 미연동"·"EXIM 미연동", 목록 제목은
+  "Connected with" → "Data sources", "Connected Public Data" → "Public Data Sources". 데이터 출처 패널의 KOTRA·EXIM 배지는
+  "미연동 · Demo data". PDF 의 공공데이터 표에 "Market · Certification: 예시(데모) 값 · KOTRA·EXIM 미연동" 한 줄을 더했다
+  (PDF 만 받은 사람은 화면의 안내문을 볼 수 없으므로). K-SURE 는 계속 `/api/ready` 의 실제 상태를 따른다.
+- **"미연동"을 고른 이유**: "연동 예정"은 앞으로 연동한다는 계획을 말하는데, 그 계획은 저장소에서 확인되지 않는다. "미연동"은 지금
+  상태만 말한다.
+- **목록에서 빼지 않은 이유**: 빼면 오른쪽 위 배지가 3개에서 1개로, 히어로 줄이 4개에서 2개로 줄어 첫 화면의 균형이 눈에 띄게 바뀐다.
+  글자만 바꾸면 데스크톱(1440px) 배치는 그대로다. 대신 375px 폭에서 오른쪽 위 배지 글자가 길어져 줄 중간에서 끊겼으므로,
+  배지 글자에 `whitespace-nowrap`, 배지 줄에 `flex-wrap` 을 붙였다(모바일에서 배지가 두 줄로 놓인다). 색·모양은 바꾸지 않았다.
+- **확인**: Playwright 로 키 없음·모의 K-SURE 정상 두 경우를 수정 전후로 찍어 비교했다([verification.md 6절](./verification.md#6-화면-확인-합성)).
+  쓰지 않는 컴포넌트 `LivePublicDataBadge.tsx`(어디서도 import 하지 않음)는 화면에 나오지 않아 고치지 않았다.
