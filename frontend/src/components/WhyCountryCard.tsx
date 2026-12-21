@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import type { CountryScore } from "../types/export";
+import {marketSources} from "./TradePanel";
+import type { CountryScore, TradeEvidence } from "../types/export";
 import { AnimatedCounter } from "./AnimatedCounter";
 
 type Reason = {
@@ -18,19 +19,19 @@ const TONES = {
   violet: { ring: "border-violet-200", bg: "bg-violet-50", text: "text-violet-600", bar: "from-violet-400 to-violet-600" },
 };
 
-export function WhyCountrySection({ country }: { country: CountryScore }) {
+export function WhyCountrySection({ country, trade }: { country: CountryScore; trade?: TradeEvidence }) {
   const reasons: Reason[] = [
     {
       icon: "🌏",
       title: "Market Opportunity",
-      description: `시장 규모 예시 점수입니다. 실제 상품 수입액은 아래 표에서 비교할 수 있습니다.`,
+      description: marketSources(trade)[0],
       score: country.market_size,
       tone: TONES.blue,
     },
     {
       icon: "📈",
       title: "Growth Potential",
-      description: `성장성 예시 점수입니다. 실제 수입액 증감률과 별개로 계산합니다.`,
+      description: marketSources(trade)[1],
       score: country.growth_potential,
       tone: TONES.accent,
     },

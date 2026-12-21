@@ -20,13 +20,14 @@ export function MerchandiseImports({ countries, print = false }: {
         <tbody>
           {countries.map(({ country }) => {
             const pair = Object.prototype.hasOwnProperty.call(usd, country) ? usd[country] : null;
+            const growth = pair ? (pair[1] / pair[0] - 1) * 100 : null;
             return (
               <tr key={country} className="border-b border-slate-100">
                 <th scope="row" className="break-words py-2 pr-1 text-left font-semibold">{country}</th>
-                {pair ? <>
+                {pair && growth != null ? <>
                   <td>{amount.format(pair[0] / 1e8)}</td>
                   <td>{amount.format(pair[1] / 1e8)}</td>
-                  <td className="font-bold">{signed((pair[1] / pair[0] - 1) * 100, 1)}%</td>
+                  <td className="font-bold" data-change={changeTone(growth, 1)}>{signed(growth, 1)}%</td>
                 </> : <td colSpan={3}>자료 없음</td>}
               </tr>
             );
@@ -43,6 +44,12 @@ export function MerchandiseImports({ countries, print = false }: {
       </p>
     </div>
   );
+}
+
+export function changeTone(value: number | null, decimals: number) {
+  if (value == null) return undefined;
+  const rounded = Number(value.toFixed(decimals));
+  return rounded > 0 ? "up" : rounded < 0 ? "down" : undefined;
 }
 
 const terms = [
@@ -89,7 +96,7 @@ export function ScoreComparison({ report, print = false }: { report: AnalyzeExpo
         {[...gap.differences, { label: "반올림 전 차이", points: gap.raw }].map(({ label, points }) => (
           <div key={label} className="rounded-lg bg-slate-50 px-2 py-2">
             <dt className="text-xs text-slate-600">{label}</dt>
-            <dd className={points > 0 ? "font-bold text-emerald-700" : "font-bold text-navy-950"}>
+            <dd data-change={changeTone(points / 100, 2)} className={points > 0 ? "font-bold text-emerald-700" : "font-bold text-navy-950"}>
               {signed(points / 100)}점
             </dd>
           </div>
@@ -97,7 +104,7 @@ export function ScoreComparison({ report, print = false }: { report: AnalyzeExpo
       </dl>
       <p className="text-xs leading-relaxed text-slate-600">
         1위에서 2위를 뺀 값에 가중치를 적용했습니다. 경쟁 강도는 낮을수록 유리하고 기업 준비도는 같습니다. {gap.note}
-        {" "}시장 규모·성장성·수출 적합성·경쟁 여건은 예시 자료입니다.
+        {" "}수출 적합성과 경쟁 여건에는 예시 자료가 포함됩니다.
       </p>
     </div>
   );

@@ -19,23 +19,27 @@ const WAKING_MESSAGE =
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (init.signal?.aborted) abort();
+  init.signal?.addEventListener("abort", abort);
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } finally {
+    init.signal?.removeEventListener("abort", abort);
     clearTimeout(timer);
   }
 }
 
 export async function analyzeExport(
-  payload: AnalyzeExportRequest
+  payload: AnalyzeExportRequest, signal?: AbortSignal
 ): Promise<AnalyzeExportResponse> {
   let response: Response;
   try {
     response = await fetchWithTimeout(
       ANALYZE_URL,
       {
-        method: "POST",
+        method: "POST", signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...payload,

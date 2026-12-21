@@ -1,342 +1,489 @@
-import { MerchandiseImports, ScoreComparison } from "../components/MarketEvidence";
-import { FoodImports } from "../components/FoodImports";
-import { AnimatePresence, motion, type Variants } from "framer-motion";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { AnalyzeExportRequest, AnalyzeExportResponse } from "../types/export";
 import { PdfReportDocument } from "../pdf/PdfReportDocument";
 import { buildPdfFilename, generateExecutivePdf } from "../pdf/generatePdf";
-import { AgentWorkflow } from "./AgentWorkflow";
-import { CertificationRoadmap } from "./CertificationRoadmap";
-import { DecisionFlow } from "./DecisionFlow";
-import { DownloadReportButton } from "./DownloadReportButton";
-import { ExecutiveSummaryCard } from "./ExecutiveSummaryCard";
-import { HorizontalTimeline } from "./HorizontalTimeline";
-import { KsureExecutiveCard } from "./KsureExecutiveCard";
-import { PublicDataIntelligence } from "./PublicDataIntelligence";
-import { ReportHero } from "./ReportHero";
-import { aiTextLabel, ksureDataLabel } from "../utils/sourceLabels";
-import { RiskSummaryCard } from "./RiskSummaryCard";
-import { SectionTitle } from "./SectionTitle";
-import { StrategyConsultingGrid } from "./StrategyConsultingCard";
-import { TopCountryRanking } from "./TopCountryRanking";
-import { WhyCountrySection } from "./WhyCountryCard";
+import { aiTextLabel, countrySource, ksureDataLabel } from "../utils/sourceLabels";
+import { localName, marketSources, TradePanel } from "./TradePanel";
+import { MerchandiseImports, ScoreComparison } from "./MarketEvidence";
+import { FoodImports } from "./FoodImports";
+import type { Section } from "./Header";
+import { Pages } from "./Pages";
+import { Icon } from "./Icon";
 
-interface ReportDashboardProps {
+interface Props {
   report: AnalyzeExportResponse;
   submittedForm: AnalyzeExportRequest;
-  presentation?: boolean;
+  presentation: boolean;
+  section: Section;
+}
+const strategyLabels = {
+  market_entry: "시장 진입",
+  positioning: "포지셔닝",
+  channel_strategy: "유통 채널",
+  pricing_strategy: "가격 정책",
+};
+// These bands follow the existing score stars, grouping the top two ratings.
+// They are for display only and do not affect country rankings.
+function scoreTone(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return "check";
+  if (value >= 75) return "good";
+  if (value >= 60) return "normal";
+  if (value >= 45) return "check";
+  return "poor";
+}
+const scoreLabels = { good: "양호", normal: "보통", check: "확인 필요", poor: "미흡" };
+
+const levels = {
+  Low: ["낮음", "good"],
+  "Low-Medium": ["다소 낮음", "good"],
+  Medium: ["보통", "normal"],
+  "Medium-High": ["다소 높음", "check"],
+  High: ["높음", "poor"],
+} as const;
+const trends = new Map([
+  ["stable", "안정"],
+  ["mixed", "혼조"],
+  ["unknown", "추세 미상"],
+]);
+function riskLevel(value: string) {
+  const match = /^([A-Za-z-]+)(?: \((.+)\))?$/.exec(value);
+  if (!match || !Object.prototype.hasOwnProperty.call(levels, match[1])) {
+    return { label: value || "확인 필요", tone: "check" };
+  }
+  const [name, tone] = levels[match[1] as keyof typeof levels];
+  const trend = match[2];
+  return { label: trend ? name + " · " + (trends.get(trend) ?? trend) : name, tone };
 }
 
-const container: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.1 } },
-};
-const reveal: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: "easeOut" } },
-};
-
-export function ReportDashboard({ report, submittedForm, presentation = false }: ReportDashboardProps) {
-  const recommended =
-    report.country_scores.find((c) => c.country === report.recommended_country) ??
-    report.country_scores[0];
-  const recommendedRisk = report.risk_summary.find(
-    (r) => r.country === report.recommended_country
-  );
-  const ksureSource = report.data_sources?.find((s) => s.name.startsWith("K-SURE"));
-  const ksureDataStatus =
-    ksureSource?.data_status ??
-    (report.agent_trace.includes("K-SURE Risk Index API connected")
-      ? "live"
-      : report.agent_trace.includes("K-SURE Risk Index served from recent cache")
-      ? "cached"
-      : "mock");
-  const ksureConnected = ksureDataStatus === "live" || ksureDataStatus === "cached";
-  const aiLabel = aiTextLabel(report.provenance);
-  const aiIsLlm = (report.provenance?.ai_generated_fields?.length ?? 0) > 0;
-
-  // PDF 리포트 상태
-  const reportDate = useMemo(() => new Date(), [report]);
-  const [pdfLoading, setPdfLoading] = useState(false);
-  const [toast, setToast] = useState<{ msg: string; kind: "ok" | "error" } | null>(null);
-
-  const handleDownload = async () => {
-    if (pdfLoading) return;
-    const root = document.querySelector<HTMLElement>("[data-pdf-root]");
-    if (!root) {
-      setToast({ msg: "PDF 생성 실패 · 레이아웃을 찾을 수 없습니다.", kind: "error" });
-      return;
-    }
-    setPdfLoading(true);
-    try {
-      const filename = buildPdfFilename(report.recommended_country, reportDate);
-      await generateExecutivePdf(root, filename);
-      setToast({ msg: "PDF 저장 완료", kind: "ok" });
-    } catch (err) {
-      console.error("PDF generation failed", err);
-      setToast({ msg: "PDF 생성 실패", kind: "error" });
-    } finally {
-      setPdfLoading(false);
-      window.setTimeout(() => setToast(null), 3200);
-    }
-  };
-
-  if (!recommended) return null;
-
+function ScoreDial({ score }: { score: number }) {
   return (
-    <motion.div
-      variants={container}
-      initial="hidden"
-      animate="show"
-      className={presentation ? "space-y-12 text-[1.04rem]" : "space-y-11"}
-    >
-      {/* status banners */}
-      {ksureDataStatus === "mock" && (
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500">
-          ℹ️ {mockReasonText(ksureSource?.fallback_reason)} 위험지수는 데모 데이터로 계산했습니다.
-        </div>
-      )}
-      <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500">
-        ℹ️ 시장 지표와 인증 요건은 예시입니다. 세계은행 수입 통계는 국가별 비교용이며 추천 점수에 반영하지 않습니다.
-      </div>
-      {ksureDataStatus === "cached" && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-700">
-          🛡 K-SURE 최근 성공 데이터(Recent Cache)를 사용해 실제 위험지수를 반영했습니다.
-        </div>
-      )}
+    <div className="score-total">
+      <svg aria-hidden="true" viewBox="0 0 112 112" fill="none" strokeWidth="6">
+        <circle cx="56" cy="56" r="50" stroke="currentColor" opacity=".16" />
+        <circle
+          cx="56"
+          cy="56"
+          r="50"
+          pathLength="100"
+          transform="rotate(-90 56 56)"
+          stroke="var(--light)"
+          strokeLinecap="round"
+          strokeDasharray={score + " 100"}
+        />
+      </svg>
+      <b>{score}</b>
+      <small>/ 100점</small>
+    </div>
+  );
+}
 
-      {/* Off-screen 전용 PDF 레이아웃 (대시보드 UI를 캡쳐하지 않음) */}
-      <div aria-hidden className="no-print pointer-events-none">
+export function ReportDashboard({ report, submittedForm: form, presentation, section }: Props) {
+  const [tabs, select] = useState<Partial<Record<Section, string>>>({});
+  const [chosen, choose] = useState("");
+  const [saving, save] = useState(false);
+  const [notice, notify] = useState("");
+  const root = useRef<HTMLDivElement>(null);
+  const generated = useMemo(() => new Date(report.provenance?.generated_at ?? Date.now()), [report]);
+  const countries = report.country_scores;
+  const first = countries.find((c) => c.country === report.recommended_country) ?? countries[0];
+  const active = countries.find((c) => c.country === chosen) ?? first;
+  const risk = report.risk_summary.find((r) => r.country === active?.country);
+  const prov = report.provenance;
+  const ks = report.data_sources?.find((s) => s.name.startsWith("K-SURE"));
+  const status = ks?.data_status ?? (first?.data_source === "K-SURE" ? "live" : "mock");
+  if (!first)
+    return <p role="alert">추천할 수 있는 후보국이 없습니다. 분석 조건을 다시 확인해 주세요.</p>;
+  async function download() {
+    if (!root.current || saving) return;
+    save(true);
+    notify("");
+    try {
+      await generateExecutivePdf(root.current, buildPdfFilename(report.recommended_country, generated));
+      notify("PDF 저장 완료");
+    } catch {
+      notify("PDF를 저장하지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      save(false);
+      window.setTimeout(() => notify(""), 3500);
+    }
+  }
+  function riskBadge(country: string) {
+    const summary = report.risk_summary.find((row) => row.country === country);
+    return summary ? riskLevel(summary.overall_risk).tone : "check";
+  }
+  const source = countrySource(prov, active.country);
+  const metrics = [
+    ["시장 규모", active.market_size],
+    ["성장성", active.growth_potential],
+    ["수출 적합성", active.export_fit],
+    ["경쟁 여건", 100 - active.competition_intensity],
+    ["위험 점수", active.risk_score],
+    ["기업 준비도", prov?.company_readiness],
+  ] as const;
+  const rank = prov?.candidate_ranking?.findIndex((c) => c.country === active.country) ?? -1;
+  const pickCountry = (
+    <div className="country-pick">
+      <label className="report-filter">
+        후보국
+        <select value={active.country} onChange={(event) => choose(event.target.value)}>
+          {countries.map((c) => (
+            <option key={c.country} value={c.country}>
+              {localName(c.country)}
+              {c.preferred ? " · 목표국" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      <strong data-tone={scoreTone(active.export_suitability_score)}>
+        {rank >= 0 ? rank + 1 + "위 · " : ""}
+        {active.export_suitability_score}점
+      </strong>
+    </div>
+  );
+  const basis = (
+    <p className="fineprint">
+      {marketSources(prov?.trade).join(" · ")} · 경쟁 여건과 인증 정보는 예시입니다.
+    </p>
+  );
+  const views: Record<Section, Record<string, ReactNode>> = {
+    "분석 조건": {},
+    "분석 요약": {
+      "추천 결과": (
+        <>
+          <div className="snapshot">
+            <section className="winner" data-tone={scoreTone(first.export_suitability_score)}>
+              <div className="winner-head">
+                <div>
+                  <span>추천 시장 1위</span>
+                  <h2>{localName(first.country)}</h2>
+                </div>
+                <ScoreDial score={first.export_suitability_score} />
+              </div>
+              <p>{first.score_reason}</p>
+              <small>
+                {ksureDataLabel(status)} · {prov?.ai_generated_fields?.length ? "AI 작성" : "기본 문안"}
+              </small>
+            </section>
+            <section className="ranking">
+              <h2>국가별 수출 적합도</h2>
+              {countries.map((country, i) => {
+                const ix =
+                  prov?.candidate_ranking?.findIndex((c) => c.country === country.country) ?? -1;
+                return (
+                  <div
+                    className="rank-line"
+                    key={country.country}
+                    data-tone={scoreTone(country.export_suitability_score)}
+                  >
+                    <span>{ix >= 0 ? ix + 1 : i + 1}</span>
+                    <strong>
+                      {localName(country.country)}
+                      {country.preferred && <small>목표국</small>}
+                    </strong>
+                    <b>{country.export_suitability_score}점</b>
+                    <div>
+                      <i style={{ width: country.export_suitability_score + "%" }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          </div>
+          {basis}
+          <article className="brief">
+            <h3>분석 요약</h3>
+            <p>{report.executive_summary}</p>
+          </article>
+        </>
+      ),
+      "점수 차이": (
+        <>
+          <ScoreComparison report={report} />
+          {countries.length < 2 && <p>비교할 후보국이 부족합니다.</p>}
+          {basis}
+        </>
+      ),
+      "기업 정보": (
+        <>
+          <h2>분석에 사용한 조건</h2>
+          <dl className="facts">
+            {[
+              ["수출 품목", form.product],
+              ["HS 코드", prov?.trade?.code ?? form.hs_code ?? "미지정"],
+              ["업종", form.industry],
+              ["소재 지역", form.region],
+              ["기업 규모", { small: "소기업", medium: "중기업", large: "대기업" }[form.company_size]],
+              [
+                "수출 경험",
+                { none: "없음", beginner: "초급", intermediate: "중급", advanced: "고급" }[
+                  form.export_experience
+                ],
+              ],
+              ["목표 국가", form.target_country || "미지정"],
+              ["분석 시각", generated.toLocaleString("ko-KR")],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="fineprint">분석 조건에서 입력값을 수정한 뒤 다시 분석하면 결과가 갱신됩니다.</p>
+        </>
+      ),
+      ...(!presentation
+        ? {
+            "분석 과정": (
+              <>
+                <h2>분석 과정</h2>
+                <p className="fineprint">{aiTextLabel(prov)}</p>
+                {report.agent_trace.map((line, i) => (
+                  <article className="step" key={i}>
+                    <b>{String(i + 1).padStart(2, "0")}</b>
+                    <p>{line}</p>
+                  </article>
+                ))}
+                {report.review && (
+                  <article className="brief">
+                    <h3>검토 결과 · {report.review.verdict}</h3>
+                    <p>{report.review.review_summary}</p>
+                    {report.review.issues.map((issue, i) => (
+                      <p key={i}>{issue}</p>
+                    ))}
+                  </article>
+                )}
+              </>
+            ),
+          }
+        : {}),
+    },
+    "국가 비교": {
+      적합도: (
+        <>
+          {pickCountry}
+          <div className="bars">
+            {metrics.map(([label, value]) => {
+              const tone = scoreTone(value);
+              return (
+                <div key={label} data-tone={tone}>
+                  <strong>{label}</strong>
+                  <span className="score-label">{scoreLabels[tone]}</span>
+                  <b>{value ?? "—"}</b>
+                  <div>
+                    <i style={{ width: (value ?? 0) + "%" }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <article className="brief">
+            <h3>
+              {localName(active.country)} · {source}
+            </h3>
+            <p>{active.score_reason}</p>
+            <p>{active.summary}</p>
+            <p className="market-tags">
+              {active.market_keywords.map((word, i) => (
+                <span key={i}>{word}</span>
+              ))}
+            </p>
+          </article>
+          {basis}
+        </>
+      ),
+      "무역 통계": <TradePanel report={report} view="table" />,
+      KOTRA: <TradePanel report={report} view="kotra" />,
+      세계은행: (
+        <>
+          <MerchandiseImports countries={countries} />
+          <FoodImports form={form} countries={countries} />
+        </>
+      ),
+      산식: <TradePanel report={report} view="sources" />,
+    },
+    "위험·인증": {
+      "국가별 위험": (
+        <>
+          {pickCountry}
+          <h2>
+            {localName(active.country)} · 위험등급{" "}
+            <span
+              className="risk-index"
+              data-tone={active.risk_index ? riskBadge(active.country) : "check"}
+            >
+              {active.risk_index ?? "—"}
+            </span>
+          </h2>
+          <p className="fineprint">
+            {source} · 위험 점수 {active.risk_score ?? "—"}점{" "}
+            {active.matched_industry && " · " + active.matched_industry}
+          </p>
+          {risk && (
+            <>
+              <dl className="facts risk-facts">
+                {[
+                  ["종합 위험", risk.overall_risk],
+                  ["환율", risk.exchange_risk],
+                  ["결제", risk.payment_risk],
+                  ["물류", risk.logistics_risk],
+                  ["규제", risk.regulatory_risk],
+                ].map(([title, value]) => {
+                  const { label, tone } = riskLevel(value);
+                  return (
+                    <div key={title} data-tone={tone}>
+                      <dt>{title}</dt>
+                      <dd>{label}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <article className="brief">
+                <h3>위험 요약</h3>
+                <p>{risk.summary}</p>
+              </article>
+            </>
+          )}
+          <p className="fineprint">
+            환율·결제·물류·규제 항목은 예시입니다. 위험등급은 RI1이 가장 낮고 RI5가 가장 높습니다.
+          </p>
+        </>
+      ),
+      "인증 요건": (
+        <>
+          <h2>{localName(first.country)} 수출 준비</h2>
+          <p className="fineprint">
+            추천국 기준 예시입니다. 실제 수출 전 현지 기관의 최신 인증 요건을 확인하세요.
+          </p>
+          {report.required_certifications.length ? (
+            report.required_certifications.map((cert, i) => (
+              <article className="step" key={i}>
+                <b>{String(i + 1).padStart(2, "0")}</b>
+                <p>{cert}</p>
+              </article>
+            ))
+          ) : (
+            <p>등록된 인증 정보가 없습니다.</p>
+          )}
+        </>
+      ),
+      "자료 출처": (
+        <>
+          <h2>위험지수와 인증 자료</h2>
+          {countries.map((c) => (
+            <article className="step" key={c.country}>
+              <b data-tone={c.risk_index ? riskBadge(c.country) : "check"}>{c.risk_index ?? "—"}</b>
+              <div>
+                <h3>{localName(c.country)}</h3>
+                <p>
+                  {countrySource(prov, c.country)}
+                  {c.matched_industry ? " · " + c.matched_industry : ""}
+                </p>
+              </div>
+            </article>
+          ))}
+          {report.data_sources?.map((s) => (
+            <article className="brief" key={s.name}>
+              <h3>{s.name === "KOTRA" ? "KOTRA 인증·규제" : s.name}</h3>
+              <p>
+                {s.description} {s.fetched_at && new Date(s.fetched_at).toLocaleString("ko-KR")}
+              </p>
+            </article>
+          ))}
+        </>
+      ),
+    },
+    "진출 전략": {
+      "시장 진입": (
+        <>
+          <h2>{localName(first.country)} 진출 전략</h2>
+          {(Object.keys(strategyLabels) as (keyof typeof strategyLabels)[]).map((k, i) => (
+            <article key={k} className="step">
+              <b>0{i + 1}</b>
+              <div>
+                <h3>{strategyLabels[k]}</h3>
+                <p>{report.strategy[k]}</p>
+              </div>
+            </article>
+          ))}
+        </>
+      ),
+      "실행 계획": (
+        <>
+          <h2>{localName(first.country)} 실행 계획</h2>
+          {report.roadmap.map((r, i) => (
+            <article key={i} className="step">
+              <b>0{i + 1}</b>
+              <div>
+                <h3>{r.phase}</h3>
+                <p>{r.action}</p>
+                <p className="output">{r.expected_output}</p>
+              </div>
+            </article>
+          ))}
+        </>
+      ),
+    },
+  };
+  const options = views[section];
+  const selected = tabs[section];
+  const tab = selected && selected in options ? selected : Object.keys(options)[0];
+  return (
+    <>
+      {section !== "분석 조건" && (
+        <main className={"desk" + (presentation ? " presenting" : "")}>
+          <div className="desk-top">
+            <h1>
+              <span title={form.product}>{form.product}</span> <strong>{section}</strong>
+            </h1>
+            <button className="save-pdf" type="button" disabled={saving} onClick={download}>
+              <svg
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                viewBox="0 0 24 24"
+                aria-hidden
+              >
+                <path d="M12 3v12m0 0l-5-5m5 5 5-5M4 16v5h16v-5" />
+              </svg>
+              {saving ? "저장 중…" : "PDF 저장"}
+            </button>
+          </div>
+          <div className="board">
+            <div className="subnav" role="group" aria-label={section + " 상세 메뉴"}>
+              {Object.keys(options).map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={tab === name}
+                  onClick={() => select({ ...tabs, [section]: name })}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <Pages key={section + tab}>{options[tab]}</Pages>
+          </div>
+        </main>
+      )}
+      <div ref={root} aria-hidden className="no-print pointer-events-none">
         <PdfReportDocument
           report={report}
-          form={submittedForm}
-          ksureStatus={ksureDataStatus}
-          ksureSource={ksureSource}
-          generatedAt={reportDate}
+          form={form}
+          ksureStatus={status}
+          ksureSource={ks}
+          generatedAt={generated}
         />
       </div>
-
-      {/* ═══ 1. Report Hero (full width) ═══ */}
-      <motion.div variants={reveal}>
-        <ReportHero
-          country={recommended}
-          risk={recommendedRisk}
-          dataStatus={ksureDataStatus}
-          aiLabel={aiLabel}
-          aiIsLlm={aiIsLlm}
-          onDownload={handleDownload}
-          downloadLoading={pdfLoading}
-        />
-      </motion.div>
-
-      {/* ═══ 2. Executive Summary (full width, 2-col inside) ═══ */}
-      <motion.section variants={reveal}>
-        <SectionTitle
-          eyebrow="Executive Brief"
-          title="AI 수출 전략 요약"
-          description="Multi-Agent가 도출한 핵심 판단과 주요 지표"
-        />
-        <ExecutiveSummaryCard
-          summary={report.executive_summary}
-          country={recommended}
-          readiness={report.provenance?.company_readiness}
-          certCount={report.required_certifications.length}
-          aiLabel={aiLabel}
-        />
-      </motion.section>
-
-      {/* ═══ 3. Why This Country? (4-grid) ═══ */}
-      <motion.section variants={reveal}>
-        <SectionTitle
-          eyebrow="Decision Rationale"
-          title={`Why ${recommended.country}?`}
-          description="추천 국가가 선정된 4가지 핵심 근거"
-        />
-        <WhyCountrySection country={recommended} />
-        <ScoreComparison report={report} />
-      </motion.section>
-
-      {/* ═══ 4. AI Decision Flow + K-SURE Dashboard (2-col magazine) ═══ */}
-      <motion.section variants={reveal}>
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <div>
-            <SectionTitle
-              eyebrow="AI Decision Flow"
-              title="AI 의사결정 흐름"
-              description="Company → Market → K-SURE → Score → Strategy → Report"
-            />
-            <DecisionFlow
-              recommendedCountry={recommended.country}
-              dataStatus={ksureDataStatus}
-              riskIndex={recommended.risk_index}
-            />
-          </div>
-          <div>
-            <SectionTitle
-              eyebrow="K-SURE Intelligence"
-              title="K-SURE 위험지수 대시보드"
-              description="실데이터 위험등급이 점수에 반영된 근거"
-            />
-            <KsureExecutiveCard
-              country={recommended}
-              risk={recommendedRisk}
-              source={ksureSource}
-              dataStatus={ksureDataStatus}
-            />
-          </div>
+      {notice && (
+        <div role="status" className="saved">
+          {notice}
+          <button aria-label="닫기" onClick={() => notify("")}>
+            <Icon name="close" size={15} />
+          </button>
         </div>
-      </motion.section>
-
-      {/* ═══ 5. TOP3 Ranking (leaderboard) ═══ */}
-      <motion.section variants={reveal}>
-        <SectionTitle
-          eyebrow="Top 3 Markets"
-          title="추천 국가 TOP 3"
-          description="시장 지표는 예시입니다. 위험등급의 출처는 국가별로 표시합니다."
-        />
-        <TopCountryRanking countries={report.country_scores} provenance={report.provenance} />
-        <MerchandiseImports countries={report.country_scores} />
-        <FoodImports countries={report.country_scores} form={submittedForm} />
-      </motion.section>
-
-      {/* ═══ 6. Country Risk Grid (기존 Risk 유지) ═══ */}
-      <motion.section variants={reveal}>
-        <SectionTitle
-          eyebrow="Risk Radar"
-          title="국가별 리스크 현황"
-          description="K-SURE 공공데이터 기반 국가 리스크 지수 (RI1~RI5)"
-        />
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {report.risk_summary.map((r, i) => (
-            <RiskSummaryCard
-              key={r.country}
-              item={r}
-              index={i}
-              riskDataStatus={
-                report.provenance?.country_risk_sources?.find((s) => s.country === r.country)?.risk_data_status ?? null
-              }
-            />
-          ))}
-        </div>
-      </motion.section>
-
-      {/* ═══ 7. Certification Roadmap ═══ */}
-      <motion.section variants={reveal}>
-        <SectionTitle
-          eyebrow="Compliance"
-          title="인증 · 규제 실행 계획"
-          description="추천 국가 진출을 위한 Certification Action Plan"
-        />
-        <CertificationRoadmap items={report.required_certifications} />
-      </motion.section>
-
-      {/* ═══ 8. Strategy (consulting cards) ═══ */}
-      <motion.section variants={reveal}>
-        <SectionTitle
-          eyebrow="Strategy Grid"
-          title="수출 전략 설계"
-          description="시장진입 · 포지셔닝 · 채널 · 가격 4축 컨설팅 제언"
-        />
-        <StrategyConsultingGrid strategy={report.strategy} />
-      </motion.section>
-
-      {/* ═══ 9. Export Timeline (horizontal) ═══ */}
-      <motion.section variants={reveal}>
-        <SectionTitle
-          eyebrow="Execution Timeline"
-          title="수출 실행 로드맵"
-          description="Phase → Milestone → Output → Expected Time"
-        />
-        <HorizontalTimeline roadmap={report.roadmap} />
-      </motion.section>
-
-      {/* ═══ 10. Public Data Intelligence ═══ */}
-      <motion.section variants={reveal}>
-        <SectionTitle
-          eyebrow="Public Data Intelligence"
-          title="공공데이터 인텔리전스"
-          description="공공데이터가 AI 추천에 어떻게 사용되었는지"
-        />
-        <PublicDataIntelligence
-          dataSources={report.data_sources}
-          ksureStatus={ksureDataStatus}
-          recommendedCountry={recommended.country}
-          riskIndex={recommended.risk_index}
-        />
-      </motion.section>
-
-      {/* ═══ 11. Agent Workflow Detail (기존 Agent Workflow 유지) ═══ */}
-      <motion.section variants={reveal}>
-        <SectionTitle
-          eyebrow="Multi-Agent Pipeline"
-          title="Agent 실행 상세"
-          description="각 Agent의 실행 과정과 Agent Trace"
-        />
-        <AgentWorkflow
-          items={report.agent_trace}
-          ksureConnected={ksureConnected}
-          review={report.review}
-        />
-      </motion.section>
-
-      {/* ═══ 12. Footer + Download ═══ */}
-      <motion.footer
-        variants={reveal}
-        className="flex flex-col items-start justify-between gap-4 rounded-[24px] border border-slate-200 bg-white px-4 py-6 shadow-card sm:flex-row sm:items-center sm:px-8"
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-gradient text-lg">🤖</span>
-          <div className="min-w-0">
-            <p className="break-words text-sm font-extrabold text-navy-950">AI Export Report · {recommended.country}</p>
-            <p className="break-words text-xs text-slate-400">
-              {ksureDataLabel(ksureDataStatus)} · {aiLabel} · Export Suitability {recommended.export_suitability_score}
-            </p>
-          </div>
-        </div>
-        <DownloadReportButton onClick={handleDownload} loading={pdfLoading} />
-      </motion.footer>
-
-      {/* Toast */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            className={[
-              "no-print fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border px-5 py-3 text-sm font-bold shadow-card",
-              toast.kind === "ok"
-                ? "border-accent-200 bg-accent-50 text-accent-700"
-                : "border-red-200 bg-red-50 text-red-700",
-            ].join(" ")}
-          >
-            {toast.kind === "ok" ? "✓ " : "⚠️ "}
-            {toast.msg}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+      )}
+    </>
   );
-}
-
-// 백엔드 data_sources[].fallback_reason -> 사용자 안내 문구
-function mockReasonText(reason?: string | null): string {
-  switch (reason) {
-    case "invalid_risk_index":
-      return "K-SURE 위험등급이 1~5 정수 형식으로 확인되지 않아";
-    case "country_not_mapped":
-    case "country_not_in_dataset":
-      return "K-SURE 데이터셋에 이 국가가 없어";
-    case "public_data_mode_mock":
-      return "서버가 데모 모드(PUBLIC_DATA_MODE=mock)로 실행 중이어서";
-    case "no_api_key":
-      return "K-SURE API 키가 설정되지 않아";
-    case "upstream_cooldown":
-    case "cold_fetch_failed":
-      return "K-SURE API 응답이 불안정해";
-    case "refresh_in_progress":
-      return "K-SURE 데이터를 불러오는 중이어서";
-    default:
-      return "K-SURE 실데이터를 사용할 수 없어";
-  }
 }

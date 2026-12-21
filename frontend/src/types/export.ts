@@ -5,6 +5,7 @@ export interface AnalyzeExportRequest {
   region: string;
   industry: string;
   product: string;
+  hs_code?: string;
   company_size: CompanySize;
   export_experience: ExportExperience;
   target_country: string;
@@ -77,6 +78,7 @@ export interface DataSourceStatus {
 }
 
 export interface Provenance {
+  trade?: TradeEvidence;
   generated_at: string;
   input_sha256: string;
   score_engine_version: string;
@@ -169,3 +171,27 @@ export interface ReadinessResponse {
   };
   uptime_seconds: number;
 }
+
+export type TradeEvidence = {
+  reason?: "mock" | "unknown_product";
+  code?: string | null;
+  explicit?: boolean;
+  unmapped?: string[];
+  import_year?: number | null;
+  export_year?: number;
+  growth_applied?: boolean;
+  fingerprint?: string;
+  rows?: {
+    country: string;
+    imports: number | null;
+    exports: number | null;
+    previous: number | null;
+    change: number | null;
+    market_size: number;
+    growth_potential: number;
+    baseline: {market_size: number; growth_potential: number};
+    outlook: Record<string, number>;
+  }[];
+  sources?: Record<string, {state: string; cached: boolean; fetched_at: string | null}>;
+  reports?: {title: string; url: string}[];
+};

@@ -21,7 +21,7 @@ from agents.risk_agent import analyze_risks
 from agents.reviewer_agent import review_strategy
 from agents.strategy_agent import generate_strategy
 from schemas import AnalyzeExportRequest, AnalyzeExportResponse
-from services import log_safety
+from services import log_safety, trade
 from services.adapters import ksure_adapter
 from services.openai_service import get_ai_mode, get_ai_status
 from services.provenance import build_provenance
@@ -222,6 +222,7 @@ def readiness() -> Dict[str, Any]:
 def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
     company_profile = analyze_company(payload)
     candidate_countries = recommend_markets(company_profile, payload)
+    evidence = trade.apply_trade(payload, candidate_countries, get_public_data_mode())
     all_risks = analyze_risks(candidate_countries, payload)
     regulation_analysis = analyze_regulations(candidate_countries, payload)
     ranked = calculate_country_scores(
@@ -255,7 +256,7 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
     )
     ai_metadata = strategy.get("notes", {}).get("ai")
     provenance = build_provenance(
-        request_payload=payload.model_dump(),
+        request_payload=payload.model_dump(exclude={"hs_code"} if payload.hs_code is None else set()),
         company_readiness=company_profile["company_readiness_score"],
         risk_analysis=all_risks,
         ranked=ranked,
@@ -264,6 +265,11 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
         ai_metadata=ai_metadata,
         review=strategy.get("review"),
     )
+    provenance["trade"] = evidence
+    for field, applied in (("market_size", evidence.get("import_year")),
+                           ("growth_potential", evidence.get("growth_applied"))):
+        if applied:
+            provenance["example_data_fields"].remove(f"country_scores[].{field}")
     return AnalyzeExportResponse(
         recommended_country=strategy["recommended_country"],
         country_scores=scored_countries,

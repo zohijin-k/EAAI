@@ -60,7 +60,7 @@ export function PublicDataIntelligence({
                   {isKsure ? cfg.text : "미연동 · Demo data"}
                 </span>
               </div>
-              <p className="text-base font-extrabold text-navy-950">{src.name}</p>
+              <p className="text-base font-extrabold text-navy-950">{src.name==="KOTRA"?"KOTRA 인증·규제":src.name}</p>
               <p className="text-[11px] text-slate-400">{meta.full}</p>
               <p className="mt-1 text-xs text-slate-500">{src.description}</p>
             </motion.div>

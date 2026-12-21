@@ -1,3 +1,4 @@
+import { TradePanel, marketSources } from "../components/TradePanel";
 import { MerchandiseImports, ScoreComparison } from "../components/MarketEvidence";
 import { FoodImports } from "../components/FoodImports";
 import { countrySource } from "../utils/sourceLabels";
@@ -138,8 +139,8 @@ export function PdfReportDocument({
       {/* ═════════ RECOMMENDATION ═════════ */}
       <Section title={`Why ${rec.country}?`} no="02">
         <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>
-          <Reason n={1} title="Market Opportunity" body={`시장 규모 지표 ${rec.market_size}점(예시 데이터) — 수요 기반과 유통 잠재력을 나타내는 지표입니다.`} />
-          <Reason n={2} title="Growth Potential" body={`성장성 ${rec.growth_potential}점(예시 데이터) — 수요 확대 여력을 나타내는 지표입니다.`} />
+          <Reason n={1} title="Market Opportunity" body={`시장 규모 지표 ${rec.market_size}점 · ${marketSources(report.provenance?.trade)[0]}`} />
+          <Reason n={2} title="Growth Potential" body={`성장성 ${rec.growth_potential}점 · ${marketSources(report.provenance?.trade)[1]}`} />
           <Reason n={3} title="Risk Level" body={`${rec.data_source === "K-SURE" ? "K-SURE" : "데모"} 위험등급 ${rec.risk_index ?? "—"} (위험점수 ${rec.risk_score ?? "—"}) — 국가·결제 리스크를 반영했습니다.`} />
           <Reason n={4} title="Strategic Fit" body={`수출 적합성 ${rec.export_fit}점(예시 데이터) · 경쟁 강도 ${rec.competition_intensity}점(예시 데이터)`} />
           <Reason
@@ -182,6 +183,9 @@ export function PdfReportDocument({
       </Section>
 
       {/* ═════════ PUBLIC DATA ═════════ */}
+      <Section title="품목별 통계" no="03B">
+        <TradePanel report={report} print />
+      </Section>
       <Section title="Public Data · K-SURE" no="04">
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <tbody>
@@ -197,7 +201,7 @@ export function PdfReportDocument({
               .map((id) => id ?? "미기록").join(" / ")} />
             <KV k="Overall Risk" v={recRisk?.overall_risk ?? "—"} />
             {/* PDF 만 받은 사람도 실데이터와 예시 데이터의 범위를 알 수 있게 한다. */}
-            <KV k="Market · Certification" v="예시(데모) 값 · KOTRA·EXIM 미연동" />
+            <KV k="인증 · 환율" v="예시 자료" />
           </tbody>
         </table>
       </Section>

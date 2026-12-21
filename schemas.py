@@ -11,6 +11,7 @@ class AnalyzeExportRequest(BaseModel):
     region: str = Field(..., min_length=1, max_length=100, description="Company headquarters or operating region")
     industry: str = Field(..., min_length=1, max_length=100, description="Industry category")
     product: str = Field(..., min_length=1, max_length=200, description="Product name or description")
+    hs_code: Optional[str] = Field(None, pattern=r"^[0-9]{6}([0-9]{4})?$")
     company_size: Literal["small", "medium", "large"] = Field(
         ..., description="Company size"
     )

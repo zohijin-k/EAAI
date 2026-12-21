@@ -8,7 +8,15 @@
 
 **[웹 데모](https://eaai-one.vercel.app/)** · K-SURE 실데이터 + AI MOCK(LLM 미호출). 무료 서버라 한동안 접속이 없으면 잠들어, 깨어난 뒤 첫 분석은 K-SURE 데이터를 받는 몇 초가 더 걸립니다.
 
-## 실행 화면
+## 품목별 분석
+
+![수출 조건 입력](docs/screenshots/trade-home.jpg)
+
+`PUBLIC_DATA_MODE=real`에서 HS 6자리 또는 HSK 10자리로 조회합니다. 김치·라면·립스틱은 예시 코드가 표시됩니다. 선택한 코드와 기간을 확인하고, 같은 조건으로 비교 가능한 지표만 채점합니다. [조회 기준 및 제한](docs/data_sources.md)
+
+![수출 통계와 추천 점수](docs/screenshots/trade-result.jpg)
+
+## 이전 버전 실행 화면
 
 <p align="center">
   <img src="docs/screenshots/analysis-result-ksure-real-desktop.png" width="70%" alt="K-SURE 실데이터 및 AI mock 템플릿 데스크톱 분석 결과">
@@ -45,6 +53,8 @@ flowchart LR
   C --> D["결정적 Score Engine"]
   D --> E["Strategy → Reviewer"]
   E --> F["분석 결과 · PDF"]
+  I["UN Comtrade · 관세청"] --> J["공통 연도 · 월별 완전성 검사"] --> C
+  K["KOTRA 수출유망추천정보 · 상품DB"] --> F
   G["K-SURE OpenAPI"] --> H["전체 조회 · 캐시 · 장애 대응"] --> C
 ```
 
@@ -57,12 +67,12 @@ flowchart LR
 | K-SURE 전체 조회 | 1,994/1,994행 · 2회 요청 | 실제 API, 2026-12-15 |
 | 국가·업종 매칭 | 4개국 확인 · 19/20 업종 일치 | UAE 섬유는 국가 대표값 표시 |
 | 외부 API 장애 대응 | 119회 → 3회 | 모의 HTTP 500, 동일 조건 |
-| 회귀 검증 | pytest 193개 통과 · 프런트 빌드 및 보고서 검사 통과 | 2026-12-21 로컬 · v3 모의 420건의 전체 후보 2,160개 점수 대조 |
+| 회귀 검증 | pytest 209개 통과 · 프런트 빌드 및 보고서 검사 통과 | 2026-12-21 로컬 · v3 모의 420건의 전체 후보 2,160개 점수 대조 |
 | 운영 배포 | 브라우저 분석·PDF·모바일 확인 | Vercel + Railway, 2026-12-15 |
 
 전체 수신 건수가 총건수와 일치할 때만 캐시를 교체하고, 부분 응답과 실패 시 마지막 정상 캐시를 유지합니다. 데이터 출처와 대체 사유를 화면에 표시합니다. [검증 근거](docs/verification.md)
 
-> KOTRA·EXIM은 미연동이며 채점에 쓰는 시장·규제·환율은 예시값입니다. 실제 K-SURE와 운영 배포는 확인했지만 유료 LLM은 운영에서 끄고(mock) 검증하지 않았습니다. 추천 결과는 실제 시장 분석이 아닌 분석 구조 시연입니다.
+> 경쟁 여건·인증·환율은 예시입니다. KOTRA 자료는 비교용입니다. 추천 점수는 자체 산식이며 실제 거래 전에는 별도 검토가 필요합니다.
 
 ## 실행
 
@@ -73,6 +83,8 @@ AI_MODE=mock PUBLIC_DATA_MODE=mock ENABLE_STARTUP_WARMUP=false python -m uvicorn
 # 별도 터미널
 cd frontend && npm ci && npm run dev
 ```
+
+실데이터는 백엔드의 `.env`에 기관별 키를 넣고 `PUBLIC_DATA_MODE=real AI_MODE=mock python -m uvicorn main:app --host 127.0.0.1 --port 8001`로 실행합니다. 프런트엔드 환경변수에 인증키를 넣지 마세요.
 
 테스트: `python -m pytest -q` · 프런트엔드: `cd frontend && npm run build`
 

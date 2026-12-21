@@ -1,172 +1,179 @@
-import { motion } from "framer-motion";
-import type { FormEvent, ReactNode } from "react";
+import { useState, useRef, type FormEvent } from "react";
 import type { AnalyzeExportRequest } from "../types/export";
-
-interface ExportFormProps {
-  form: AnalyzeExportRequest;
-  onChange: (field: keyof AnalyzeExportRequest, value: string) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  loading: boolean;
-  onLoadDemo?: () => void;
-  onRunDemo?: () => void;
+import { Icon } from "./Icon";
+const presets = [
+  ["김치", "식품", "미국"],
+  ["라면", "식품", "일본"],
+  ["립스틱", "화장품", "베트남"],
+];
+const codes: Record<string, string> = {
+  김치: "2005991000",
+  kimchi: "2005991000",
+  라면: "190230",
+  ramen: "190230",
+  립스틱: "330410",
+  lipstick: "330410",
+};
+const basic: AnalyzeExportRequest = {
+  product: "",
+  industry: "",
+  region: "",
+  company_size: "small",
+  export_experience: "none",
+  target_country: "",
+};
+function example(i: number): AnalyzeExportRequest {
+  const [product, industry, target_country] = presets[i];
+  return { ...basic, product, industry, target_country, region: "전북" };
 }
-
-const fieldClass =
-  "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700 outline-none transition-all focus:border-accent-400 focus:ring-2 focus:ring-accent-400/20 hover:border-slate-300";
-
 export function ExportForm({
-  form,
-  onChange,
-  onSubmit,
+  submit,
   loading,
-  onLoadDemo,
-  onRunDemo,
-}: ExportFormProps) {
-  return (
-    <section className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-card">
-      {/* Header */}
-      <div className="bg-navy-gradient px-6 pt-6 pb-5">
-        <div className="flex items-center gap-2 mb-1">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-400/20">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#3DDC97" strokeWidth="2.5">
-              <path d="M12 20V10M18 20V4M6 20v-6" />
-            </svg>
-          </div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-accent-400">
-            Start Analysis
-          </p>
-        </div>
-        <h2 className="text-lg font-extrabold text-white">기업 기본 정보 입력</h2>
-        <p className="mt-0.5 text-xs text-slate-400">
-          입력한 조건을 바탕으로 후보국별 적합도를 계산합니다.
-        </p>
-      </div>
-
-      {/* Demo preset toolbar */}
-      {(onLoadDemo || onRunDemo) && (
-        <div className="flex flex-wrap gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3">
-          {onLoadDemo && (
-            <button
-              type="button"
-              onClick={onLoadDemo}
-              disabled={loading}
-              className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-[11px] font-bold text-slate-600 transition-colors hover:border-accent-300 hover:text-accent-600 disabled:opacity-60"
-            >
-              김치 수출 예시 불러오기
-            </button>
-          )}
-          {onRunDemo && (
-            <button
-              type="button"
-              onClick={onRunDemo}
-              disabled={loading}
-              className="flex items-center gap-1.5 rounded-full border border-accent-300 bg-accent-50 px-3.5 py-1.5 text-[11px] font-bold text-accent-700 transition-colors hover:bg-accent-100 disabled:opacity-60"
-            >
-              예시로 분석하기
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Form */}
-      <form className="p-5 space-y-4" onSubmit={onSubmit}>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FieldGroup label="지역 (Region)" hint="운영 거점">
-            <input className={fieldClass} required maxLength={100} value={form.region}
-              onChange={(e) => onChange("region", e.target.value)} placeholder="예: Jeonbuk" />
-          </FieldGroup>
-          <FieldGroup label="산업 (Industry)" hint="제품 카테고리">
-            <input className={fieldClass} required maxLength={100} value={form.industry}
-              onChange={(e) => onChange("industry", e.target.value)} placeholder="예: food" />
-          </FieldGroup>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FieldGroup label="제품 (Product)" hint="수출 대표 제품">
-            <input className={fieldClass} required maxLength={200} value={form.product}
-              onChange={(e) => onChange("product", e.target.value)} placeholder="예: kimchi" />
-          </FieldGroup>
-          <FieldGroup label="목표 국가" hint="우선 검토 국가">
-            <input className={fieldClass} maxLength={60} value={form.target_country}
-              onChange={(e) => onChange("target_country", e.target.value)} placeholder="예: 미국 또는 United States" />
-          </FieldGroup>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FieldGroup label="기업 규모" hint="수출 대응 역량">
-            <select className={fieldClass} value={form.company_size}
-              onChange={(e) => onChange("company_size", e.target.value)}>
-              <option value="small">소기업 (Small)</option>
-              <option value="medium">중기업 (Medium)</option>
-              <option value="large">대기업 (Large)</option>
-            </select>
-          </FieldGroup>
-          <FieldGroup label="수출 경험" hint="실제 운영 경험">
-            <select className={fieldClass} value={form.export_experience}
-              onChange={(e) => onChange("export_experience", e.target.value)}>
-              <option value="none">없음 (None)</option>
-              <option value="beginner">초급 (Beginner)</option>
-              <option value="intermediate">중급 (Intermediate)</option>
-              <option value="advanced">고급 (Advanced)</option>
-            </select>
-          </FieldGroup>
-        </div>
-
-        {/* Glow submit button */}
-        <div className="relative mt-1">
-          {/* Glow layer */}
-          {!loading && (
-            <div className="absolute inset-0 rounded-2xl bg-accent-400/20 blur-xl transition-opacity group-hover:opacity-100" />
-          )}
-          <motion.button
-            type="submit"
-            disabled={loading}
-            whileHover={!loading ? { scale: 1.01, boxShadow: "0 0 0 1px rgba(61,220,151,0.5), 0 10px 36px rgba(11,31,58,0.3)" } : {}}
-            whileTap={!loading ? { scale: 0.99 } : {}}
-            className="relative flex w-full items-center justify-center gap-3 rounded-2xl bg-navy-gradient px-6 py-4 text-sm font-bold text-white uppercase tracking-[0.16em] shadow-card transition-shadow disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? (
-              <>
-                <motion.span
-                  animate={{ rotate: 360 }}
-                  transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                  className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white block"
-                />
-                <span>분석 중…</span>
-              </>
-            ) : (
-              <>
-                <motion.span
-                  animate={{ scale: [1, 1.2, 1] }}
-                  transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-                  className="text-accent-400 text-base"
-                >
-                  ⚡
-                </motion.span>
-                <span>수출 시장 분석하기</span>
-              </>
-            )}
-          </motion.button>
-        </div>
-
-        <p className="text-center text-[11px] text-slate-400">
-          분석 결과는 PDF로 저장할 수 있습니다.
-        </p>
-      </form>
-    </section>
-  );
-}
-
-function FieldGroup({
-  label, hint, children,
+  notice,
 }: {
-  label: string; hint: string; children: ReactNode;
+  submit: (form: AnalyzeExportRequest) => void;
+  loading: boolean;
+  notice: string;
 }) {
+  const [form, set] = useState(() => example(0));
+  const product = useRef<HTMLInputElement>(null);
+  const key = form.product.trim().toLowerCase();
+  const suggested = Object.prototype.hasOwnProperty.call(codes, key) ? codes[key] : undefined;
+  function change(name: keyof AnalyzeExportRequest, value: string) {
+    set((old) => ({ ...old, [name]: value, ...(name === "product" ? { hs_code: undefined } : {}) }));
+  }
+  function analyze(e: FormEvent) {
+    e.preventDefault();
+    submit({
+      ...form,
+      region: form.region.trim(),
+      product: form.product.trim(),
+      industry: form.industry.trim(),
+      target_country: form.target_country.trim(),
+      hs_code: form.hs_code || undefined,
+    });
+  }
   return (
-    <label className="block">
-      <span className="block text-xs font-semibold text-slate-700">{label}</span>
-      <span className="block text-[10px] text-slate-400">{hint}</span>
-      {children}
-    </label>
+    <form className="glass" onSubmit={analyze}>
+      <div className="form-head">
+        <h2>
+          <Icon name="layers" size={21} />
+          수출 조건
+        </h2>
+        <div>
+          <label className="example">
+            예시 불러오기
+            <Icon name="chevron" size={15} />
+            <select
+              aria-label="예시 불러오기"
+              value=""
+              onChange={(e) => set(example(Number(e.target.value)))}
+            >
+              <option disabled value="">
+                예시 불러오기
+              </option>
+              {presets.map(([name, , market], i) => (
+                <option key={name} value={i}>
+                  {name} · {market}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              set({ ...basic });
+              product.current?.focus();
+            }}
+          >
+            <Icon name="reset" size={16} />
+            초기화
+          </button>
+        </div>
+      </div>
+      <fieldset disabled={loading} className="fields">
+        <label>
+          수출 품목
+          <input
+            required
+            pattern=".*\S.*"
+            ref={product}
+            maxLength={200}
+            value={form.product}
+            onChange={(e) => change("product", e.target.value)}
+            placeholder="제품명 입력"
+          />
+        </label>
+        <label>
+          HS 코드 <small>{suggested && !form.hs_code ? "자동 추천" : "선택"}</small>
+          <input
+            value={form.hs_code ?? ""}
+            onChange={(e) => change("hs_code", e.target.value.replace(/[^0-9]/g, "").slice(0, 10))}
+            inputMode="numeric"
+            pattern="[0-9]{6}([0-9]{4})?"
+            title="HS 6자리 또는 HSK 10자리"
+            placeholder={suggested || "6자리 또는 10자리"}
+          />
+        </label>
+        <label>
+          업종
+          <input
+            required
+            pattern=".*\S.*"
+            maxLength={100}
+            value={form.industry}
+            onChange={(e) => change("industry", e.target.value)}
+            placeholder="업종 입력"
+          />
+        </label>
+        <label>
+          목표 국가 <small>선택</small>
+          <input
+            maxLength={60}
+            value={form.target_country}
+            onChange={(e) => change("target_country", e.target.value)}
+            placeholder="전체 후보국 비교"
+          />
+        </label>
+        <label>
+          소재 지역
+          <input
+            required
+            pattern=".*\S.*"
+            maxLength={100}
+            value={form.region}
+            onChange={(e) => change("region", e.target.value)}
+            placeholder="본사 소재지"
+          />
+        </label>
+        <label>
+          기업 규모
+          <select value={form.company_size} onChange={(e) => change("company_size", e.target.value)}>
+            <option value="small">소기업</option>
+            <option value="medium">중기업</option>
+            <option value="large">대기업</option>
+          </select>
+          <Icon name="chevron" size={17} />
+        </label>
+        <label>
+          수출 경험
+          <select
+            value={form.export_experience}
+            onChange={(e) => change("export_experience", e.target.value)}
+          >
+            <option value="none">없음</option>
+            <option value="beginner">초급</option>
+            <option value="intermediate">중급</option>
+            <option value="advanced">고급</option>
+          </select>
+          <Icon name="chevron" size={17} />
+        </label>
+        <button className="start-button" type="submit">
+          {loading ? "분석 중…" : "수출 시장 분석하기"}
+          <Icon name="right" size={20} />
+        </button>
+      </fieldset>
+      {notice && <p role="status">{notice}</p>}
+    </form>
   );
 }

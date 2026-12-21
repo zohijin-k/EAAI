@@ -1,11 +1,11 @@
 """분석 응답의 출처·재현 정보(provenance).
 
 한 응답 안에 섞여 있는 세 종류의 값을 구분해 남긴다.
-- 실제 공공데이터(K-SURE 위험지수, 국가별로 live/cached/mock 이 다를 수 있음)
-- 예시(데모) 데이터: 시장 지표·규제/인증·환율 — KOTRA/EXIM 어댑터는 미연동 자리표시자라 항상 예시값
+- 실제 공공데이터(UN Comtrade·관세청·KOTRA 및 K-SURE 위험지수, 국가별로 live/cached/mock 이 다를 수 있음)
+- 예시(데모) 데이터: 미확인 시장 지표·규제/인증·환율
 - AI 생성 문장: AI_MODE=real 로 OpenRouter 호출이 성공한 경우에만
 
-input_sha256 + score_engine_version + ksure_dataset_sha256 이 같으면 country_scores 와
+input_sha256 + score_engine_version + ksure_dataset_sha256 + trade.fingerprint 이 같으면 country_scores 와
 recommended_country 는 같아야 한다(결정적 계산). tests/test_reproducibility.py 가 이를 고정한다.
 """
 
@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 
 from services.score_engine import SCORE_ENGINE_VERSION, WEIGHTS
 
-# KOTRA/EXIM 미연동(자리표시자)이라 항상 예시값인 응답 항목
+# 실측값 반영 시 해당 항목을 제외한다.
 EXAMPLE_DATA_FIELDS = [
     "country_scores[].market_size",
     "country_scores[].growth_potential",

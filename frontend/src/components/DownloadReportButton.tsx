@@ -23,7 +23,7 @@ export function DownloadReportButton({
       whileHover={loading ? {} : { y: -2, boxShadow: "0 14px 40px rgba(11,31,58,0.25)" }}
       whileTap={loading ? {} : { scale: 0.98 }}
       className={[
-        "group inline-flex max-w-full flex-wrap items-center justify-center gap-2.5 rounded-full px-4 py-2.5 text-xs font-bold uppercase tracking-[0.12em] transition-colors disabled:cursor-wait disabled:opacity-80 sm:px-5 sm:tracking-[0.16em]",
+        "group inline-flex max-w-full flex-wrap items-center justify-center gap-2.5 rounded-full px-4 py-2.5 text-xs font-bold tracking-normal transition-colors disabled:cursor-wait disabled:opacity-80 sm:px-5 ",
         dark
           ? "border border-white/15 bg-white/10 text-white hover:bg-white/15"
           : "border border-slate-200 bg-white text-navy-950 shadow-card hover:border-accent-300",
@@ -36,7 +36,7 @@ export function DownloadReportButton({
             transition={{ repeat: Infinity, duration: 0.9, ease: "linear" }}
             className={`h-5 w-5 rounded-full border-2 ${dark ? "border-white/30 border-t-white" : "border-accent-300 border-t-accent-500"}`}
           />
-          Generating...
+          PDF 생성 중
         </>
       ) : (
         <>
@@ -45,7 +45,7 @@ export function DownloadReportButton({
               <path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" />
             </svg>
           </span>
-          Download PDF
+          PDF 저장
         </>
       )}
     </motion.button>

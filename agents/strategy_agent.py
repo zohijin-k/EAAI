@@ -131,7 +131,7 @@ def generate_strategy(
         _build_ai_trace_message(ai_result),
         _build_public_data_trace_message(public_data_mode),
         # 예전 문구 'adapter prepared' 는 연결 준비가 끝난 것처럼 읽혔다. 두 어댑터는 빈 값을 돌려주는 자리표시자다.
-        "KOTRA adapter not connected (placeholder): market and certification data are examples",
+        "KOTRA certification API not connected: certification requirements are examples",
         "EXIM adapter not connected (placeholder): exchange-rate data are examples",
     ]
     agent_trace.extend(
@@ -213,7 +213,7 @@ def _build_mock_ai_strategy(
         "certification_actions": certifications,
         "phased_roadmap": roadmap,
         "evidence_notes": ["K-SURE/공공데이터 상태: %s" % data_status],
-        "assumptions": ["KOTRA·EXIM 은 미연동이라 시장·인증·환율 정보는 예시(mock) 데이터입니다."],
+        "assumptions": ["인증과 환율은 예시이며 시장 지표의 출처는 분석별로 다릅니다."],
     }
 
 
@@ -266,7 +266,7 @@ def _build_ai_trace_message(ai_result: Dict[str, object]) -> str:
 
 def _build_public_data_trace_message(public_data_mode: str) -> str:
     if public_data_mode == "real":
-        return "Public Data Service in real mode (K-SURE only; KOTRA/EXIM not connected)"
+        return "Public Data Service in real mode (see provenance for per-source coverage)"
     return "Public Data Service executed in mock mode"
 
 

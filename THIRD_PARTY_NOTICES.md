@@ -49,3 +49,7 @@ KOTRA·한국수출입은행 데이터는 사용하지 않는다(어댑터가 �
 - `artifacts/*.png`: 이 앱의 화면 캡처(2026-07, 제출 커밋 `c332604`).
 - `docs/awards/제품서비스개발_우수상_EAAI.pdf`: 수상 포스터. 주최·주관 기관 로고와 명칭이 들어 있다. 로고의 권리는 각 기관에
   있으며, 이 파일은 수상 사실의 증빙으로만 둔다.
+
+### Natural Earth
+The globe in TradeGlobe uses a scanline representation of Natural Earth
+1:110m Land (ne_110m_land), public domain. https://www.naturalearthdata.com/

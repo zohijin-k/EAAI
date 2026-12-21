@@ -3,8 +3,8 @@
 @tailwind utilities;
 
 :root {
-  color: #0B1F3A;
-  background-color: #F6F8FB;
+  color: #171717;
+  background-color: #f7f7f7;
   font-family: "Inter", "Pretendard", system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -15,7 +15,7 @@ body {
   margin: 0;
   min-width: 0;
   overflow-x: hidden;
-  background-color: #F6F8FB;
+  background-color: #f7f7f7;
 }
 
 /* Print / PDF export: hide interactive chrome, keep the report clean */
@@ -35,19 +35,19 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F6F8FB;
+  background: #f7f7f7;
 }
 ::-webkit-scrollbar-thumb {
-  background: #123C73;
+  background: #aaaaaa;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3DDC97;
+  background: #444444;
 }
 
 /* Gradient text utility */
 .gradient-text {
-  background: linear-gradient(120deg, #3DDC97 0%, #6EEAB0 50%, #3DDC97 100%);
+  background: linear-gradient(120deg, #444444 0%, #777777 50%, #444444 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -62,7 +62,7 @@ body {
 
 /* Primary glow button */
 .btn-primary {
-  background: linear-gradient(135deg, #0B1F3A 0%, #123C73 100%);
+  background: linear-gradient(135deg, #171717 0%, #aaaaaa 100%);
   position: relative;
   overflow: hidden;
   transition: box-shadow 0.3s ease, transform 0.2s ease;
@@ -71,7 +71,7 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 120%, rgba(61,220,151,0.35) 0%, transparent 65%);
+  background: radial-gradient(ellipse at 50% 120%, rgba(32,32,32,0.35) 0%, transparent 65%);
   opacity: 0;
   transition: opacity 0.3s ease;
 }
@@ -79,7 +79,7 @@ body {
   opacity: 1;
 }
 .btn-primary:hover {
-  box-shadow: 0 0 0 1px rgba(61,220,151,0.5), 0 12px 40px rgba(11,31,58,0.35);
+  box-shadow: 0 0 0 1px rgba(32,32,32,0.5), 0 12px 40px rgba(0,0,0,0.35);
   transform: translateY(-1px);
 }
 .btn-primary:active {
@@ -92,7 +92,7 @@ body {
 }
 .card-lift:hover {
   transform: translateY(-3px);
-  box-shadow: 0 16px 56px rgba(11,31,58,0.16);
+  box-shadow: 0 16px 56px rgba(0,0,0,0.16);
 }
 
 /* Workflow connector */
