@@ -1,4 +1,5 @@
 import type { AnalyzeExportResponse, CountryScore } from "../types/export";
+import { labelOf } from "../utils/countries";
 import imports from "../data/merchandise.json";
 
 const usd: Record<string, number[]> = imports.usd;
@@ -22,7 +23,7 @@ export function MerchandiseImports({ countries, print = false }: {
             const pair = Object.prototype.hasOwnProperty.call(usd, country) ? usd[country] : null;
             return (
               <tr key={country} className="border-b border-slate-100">
-                <th scope="row" className="break-words py-2 pr-1 text-left font-semibold">{country}</th>
+                <th scope="row" className="break-words py-2 pr-1 text-left font-semibold">{print ? country : labelOf(country)}</th>
                 {pair ? <>
                   <td>{amount.format(pair[0] / 1e8)}</td>
                   <td>{amount.format(pair[1] / 1e8)}</td>
@@ -82,7 +83,7 @@ export function ScoreComparison({ report, print = false }: { report: AnalyzeExpo
     <div data-score-gap className={print ? "" : "mt-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6"}
          style={print ? { marginTop: 16, fontSize: 12, color: "#334155" } : undefined}>
       <h3 className="flex flex-wrap items-center justify-between gap-2 font-bold text-navy-950">
-        <span className="break-words text-sm">{gap.title}</span>
+        <span className="break-words text-sm">{print ? gap.title : report.country_scores.slice(0, 2).map(row => labelOf(row.country)).join(" vs ")}</span>
         <span className="rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-800">{gap.result}</span>
       </h3>
       <dl className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
