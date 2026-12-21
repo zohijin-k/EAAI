@@ -168,7 +168,8 @@ def calculate_country_scores(
         reverse=True,
     )
 
-    return scored_results[:3]
+    # 사용자가 고른 국가가 4위 이하여도 점수와 근거를 확인할 수 있게 함께 돌려준다.
+    return scored_results[:3] + [item for item in scored_results[3:] if item.get("preferred")]
 
 
 def _priority_from_score(score: int) -> str:

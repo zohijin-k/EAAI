@@ -27,6 +27,7 @@ export interface CountryScore {
   risk_score?: number | null;
   matched_industry?: string | null;
   data_source?: string | null;
+  preferred?: boolean;
 }
 
 export interface RiskSummary {

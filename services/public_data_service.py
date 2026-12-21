@@ -9,6 +9,7 @@ from schemas import (
     NormalizedRegulationData,
     NormalizedRiskData,
 )
+from services.input_terms import BEAUTY_KO, FOOD_KO, MACHINE_KO
 from services.adapters.exim_adapter import fetch_exchange_rate
 from services.adapters.kotra_adapter import (
     fetch_certifications,
@@ -133,7 +134,7 @@ def _get_mock_country_market_data(
     industry_hint = industry.lower()
     is_food = any(
         keyword in "%s %s" % (industry_hint, product_hint)
-        for keyword in ["food", "kimchi", "beverage", "snack", "sauce"]
+        for keyword in ["food", "kimchi", "beverage", "snack", "sauce", *FOOD_KO]
     )
 
     base_countries = [
@@ -215,14 +216,14 @@ def _get_mock_country_market_data(
     ]
 
     if any(
-        keyword in product_hint for keyword in ["food", "cosmetic", "beauty", "consumer"]
+        keyword in product_hint for keyword in ["food", "cosmetic", "beauty", "consumer", "식품", *BEAUTY_KO]
     ):
         base_countries[0]["growth_potential"] += 4
         base_countries[2]["small_business_fit"] += 3
         base_countries[4]["market_size"] += 4
 
     if any(
-        keyword in product_hint for keyword in ["machine", "part", "industrial", "component"]
+        keyword in product_hint for keyword in ["machine", "part", "industrial", "component", *MACHINE_KO]
     ):
         base_countries[1]["market_size"] += 3
         base_countries[3]["growth_potential"] += 5
@@ -334,7 +335,7 @@ def _get_mock_single_regulation_data(
     industry_hint = industry.lower()
     is_food = any(
         keyword in "%s %s" % (industry_hint, product_hint)
-        for keyword in ["food", "kimchi", "beverage", "snack", "sauce"]
+        for keyword in ["food", "kimchi", "beverage", "snack", "sauce", *FOOD_KO]
     )
 
     default_certifications = [
@@ -342,7 +343,7 @@ def _get_mock_single_regulation_data(
         "Packing List",
         "Certificate of Origin",
     ]
-    if any(keyword in product_hint for keyword in ["food", "cosmetic", "beauty"]):
+    if any(keyword in product_hint for keyword in ["food", "cosmetic", "beauty", "식품", *BEAUTY_KO]):
         default_certifications.append("Product Safety / Labeling Review")
     if any(keyword in product_hint for keyword in ["electronic", "battery", "device"]):
         default_certifications.append("Electrical Safety Certification")

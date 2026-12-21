@@ -72,23 +72,23 @@ export function ExportForm({
       <form className="p-5 space-y-4" onSubmit={onSubmit}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FieldGroup label="지역 (Region)" hint="운영 거점">
-            <input className={fieldClass} value={form.region}
+            <input className={fieldClass} required maxLength={100} value={form.region}
               onChange={(e) => onChange("region", e.target.value)} placeholder="예: Jeonbuk" />
           </FieldGroup>
           <FieldGroup label="산업 (Industry)" hint="제품 카테고리">
-            <input className={fieldClass} value={form.industry}
+            <input className={fieldClass} required maxLength={100} value={form.industry}
               onChange={(e) => onChange("industry", e.target.value)} placeholder="예: food" />
           </FieldGroup>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FieldGroup label="제품 (Product)" hint="수출 대표 제품">
-            <input className={fieldClass} value={form.product}
+            <input className={fieldClass} required maxLength={200} value={form.product}
               onChange={(e) => onChange("product", e.target.value)} placeholder="예: kimchi" />
           </FieldGroup>
           <FieldGroup label="목표 국가" hint="우선 검토 국가">
-            <input className={fieldClass} value={form.target_country}
-              onChange={(e) => onChange("target_country", e.target.value)} placeholder="예: United States" />
+            <input className={fieldClass} maxLength={60} value={form.target_country}
+              onChange={(e) => onChange("target_country", e.target.value)} placeholder="예: 미국 또는 United States" />
           </FieldGroup>
         </div>
 
@@ -163,10 +163,10 @@ function FieldGroup({
   label: string; hint: string; children: ReactNode;
 }) {
   return (
-    <div>
-      <label className="block text-xs font-semibold text-slate-700">{label}</label>
-      <p className="text-[10px] text-slate-400">{hint}</p>
+    <label className="block">
+      <span className="block text-xs font-semibold text-slate-700">{label}</span>
+      <span className="block text-[10px] text-slate-400">{hint}</span>
       {children}
-    </div>
+    </label>
   );
 }

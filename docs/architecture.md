@@ -24,7 +24,7 @@ main.py (FastAPI)
 | `agents/market_agent.py` + `services/public_data_service.py` | 후보 국가와 시장 지표. **항상 예시값**(KOTRA 어댑터가 자리표시자) | 예 |
 | `agents/risk_agent.py` + `services/adapters/ksure_adapter.py` | K-SURE 국가별 업종별 위험지수(RI1~RI5). 실패·미지원 국가는 예시값 | 예(같은 데이터셋이면) |
 | `agents/regulation_agent.py` | 필수 인증·규제 메모. **항상 예시값** | 예 |
-| `services/score_engine.py` | 6개 지표 가중 합산(정수 연산, half-even) → 상위 3개국 | 예 |
+| `services/score_engine.py` | 6개 지표 가중 합산(정수 연산, half-even) → 상위 3개국 + 사용자가 고른 국가 | 예 |
 | `agents/strategy_agent.py` | 추천 국가 확정(점수 1위) + 전략 문장. `AI_MODE=real` 이면 OpenRouter | 국가는 예, 문장은 LLM 이면 아니오 |
 | `agents/reviewer_agent.py` | 전략 검토. mock/실패 시 규칙 기반 | 문장은 LLM 이면 아니오 |
 | `services/ai_grounding.py` | LLM 문장의 근거 검사, 위반 필드만 결정적 문장으로 복원 | 예 |
