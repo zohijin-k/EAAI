@@ -49,6 +49,13 @@ def debug_logging(caplog):
     root.setLevel(old)
 
 
+@pytest.mark.parametrize("name", ["KCS_API_KEY", "COMTRADE_API_KEY", "TARIFF_API_KEY"])
+def test_planned_data_keys_are_redacted(monkeypatch, name):
+    monkeypatch.setenv(name, "SYNTHETIC+TRADE/KEY==")
+    assert log_safety.redact("key=SYNTHETIC+TRADE/KEY==") == "key=***"
+    assert log_safety.redact("key=SYNTHETIC%2BTRADE%2FKEY%3D%3D") == "key=***"
+
+
 def test_redact_patterns(monkeypatch):
     monkeypatch.setenv("KSURE_API_KEY", KSURE_KEY)
     text = ("GET /x?serviceKey=abc%2Bdef&pageNo=1 Authorization: Bearer tok.en-123 "
