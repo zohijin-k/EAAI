@@ -1,3 +1,4 @@
+import { MerchandiseImports, ScoreComparison } from "../components/MarketEvidence";
 import { FoodImports } from "../components/FoodImports";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useMemo, useState } from "react";
@@ -138,7 +139,7 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
         <ExecutiveSummaryCard
           summary={report.executive_summary}
           country={recommended}
-          form={submittedForm}
+          readiness={report.provenance?.company_readiness}
           certCount={report.required_certifications.length}
           aiLabel={aiLabel}
         />
@@ -152,6 +153,7 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
           description="추천 국가가 선정된 4가지 핵심 근거"
         />
         <WhyCountrySection country={recommended} />
+        <ScoreComparison report={report} />
       </motion.section>
 
       {/* ═══ 4. AI Decision Flow + K-SURE Dashboard (2-col magazine) ═══ */}
@@ -190,9 +192,10 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
         <SectionTitle
           eyebrow="Top 3 Markets"
           title="추천 국가 TOP 3"
-          description="Gold · Silver · Bronze 리더보드 — 전체 지표 비교"
+          description="시장 지표는 예시입니다. 위험등급의 출처는 국가별로 표시합니다."
         />
         <TopCountryRanking countries={report.country_scores} provenance={report.provenance} />
+        <MerchandiseImports countries={report.country_scores} />
         <FoodImports countries={report.country_scores} form={submittedForm} />
       </motion.section>
 

@@ -10,6 +10,7 @@ PUBLIC_DATA_MODE=mock, AI_MODE=mock 로 외부 호출 없이 돈다 (K-SURE 실�
 """
 
 import argparse
+from collections import Counter
 import itertools
 import json
 import os
@@ -79,6 +80,11 @@ def main():
         compare(*args.compare)
         return 0
     rows = snapshot(args.repo_root)
+    print(json.dumps({
+        "inputs": len(rows),
+        "winners": dict(Counter(row["recommended_country"] for row in rows)),
+        "top_two_ties": sum(row["scores"][0][1] == row["scores"][1][1] for row in rows),
+    }), file=sys.stderr)
     text = json.dumps(rows, ensure_ascii=False, indent=1)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:

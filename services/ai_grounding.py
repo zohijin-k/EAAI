@@ -51,6 +51,8 @@ KNOWN_COUNTRIES: Dict[str, List[str]] = {
 }
 
 _NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+# A stage number or a country score is not evidence for an invented discount rate.
+_PERCENT = re.compile(r"(" + _NUMBER.pattern + r")\s*(?:[%％]|퍼센트|percent\b)", re.IGNORECASE)
 SMALL_INTEGERS_ALLOWED = 10  # 단계 번호·개수 표현(1~10)은 근거 없이도 허용
 
 TEXT_FIELDS = ("executive_summary",)
@@ -69,8 +71,11 @@ def numbers_in(text: str) -> Set[str]:
     return {_normalize_number(t) for t in _NUMBER.findall(text or "")}
 
 
-def _allowed_numbers(evidence: Dict[str, Any]) -> Set[str]:
-    text = json.dumps(evidence, ensure_ascii=False, default=str)
+def percentages_in(text: str) -> Set[str]:
+    return {_normalize_number(n) + "%" for n in _PERCENT.findall(text or "")}
+
+
+def _allowed_numbers(text: str) -> Set[str]:
     allowed = numbers_in(text)
     allowed.update(str(i) for i in range(0, SMALL_INTEGERS_ALLOWED + 1))
     return allowed
@@ -119,13 +124,17 @@ def _field_texts(strategy: Dict[str, Any]) -> Iterable[Tuple[str, str]]:
 def check_grounding(strategy: Dict[str, Any], evidence: Dict[str, Any]) -> List[Dict[str, str]]:
     """위반 목록을 돌려준다. evidence 는 LLM 에 준 입력(근거) 그 자체여야 한다."""
     evidence = {k: v for k, v in evidence.items() if k != "strategy"}  # 검토 대상 문장은 근거가 아니다
-    allowed = _allowed_numbers(evidence)
+    source = json.dumps(evidence, ensure_ascii=False, default=str)
+    allowed = _allowed_numbers(source)
+    percentages = percentages_in(source)
     candidates = _candidate_countries(evidence)
     recommended = str(evidence.get("recommended_country") or "")
     violations: List[Dict[str, str]] = []
 
     for field, text in _field_texts(strategy):
-        extra = sorted(n for n in numbers_in(text) if n not in allowed)
+        # Remove percentage tokens first, so an unsupported 30% is reported only once.
+        extra = sorted((numbers_in(_PERCENT.sub(" ", text)) - allowed)
+                       | (percentages_in(text) - percentages))
         if extra:
             violations.append({"field": field, "type": "ungrounded_number", "detail": ", ".join(extra[:5])})
         foreign = sorted(_countries_mentioned(text) - candidates)

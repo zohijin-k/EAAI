@@ -247,6 +247,7 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
     ai_metadata = strategy.get("notes", {}).get("ai")
     provenance = build_provenance(
         request_payload=payload.model_dump(),
+        company_readiness=company_profile["company_readiness_score"],
         risk_analysis=risk_analysis,
         public_data_mode=get_public_data_mode(),
         ai_mode=get_ai_mode(),

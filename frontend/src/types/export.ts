@@ -82,6 +82,7 @@ export interface Provenance {
   score_engine_version: string;
   example_data_version?: string;
   risk_mapping_version?: string;
+  company_readiness?: number;
   score_weights: Record<string, number>;
   public_data_mode: string;
   ai_mode: string;

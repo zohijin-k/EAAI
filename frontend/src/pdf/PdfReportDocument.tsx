@@ -1,3 +1,4 @@
+import { MerchandiseImports, ScoreComparison } from "../components/MarketEvidence";
 import { FoodImports } from "../components/FoodImports";
 import { countrySource } from "../utils/sourceLabels";
 import type { ReactNode } from "react";
@@ -7,7 +8,6 @@ import type {
   CountryScore,
   DataSourceStatus,
 } from "../types/export";
-import { estimateReadiness } from "../components/ExecutiveSummaryCard";
 
 /**
  * 전용 PDF Layout — 대시보드 UI를 캡쳐하지 않고 인쇄 친화적인
@@ -57,7 +57,7 @@ export function PdfReportDocument({
     report.country_scores.find((c) => c.country === report.recommended_country) ??
     report.country_scores[0]!;
   const recRisk = report.risk_summary.find((r) => r.country === report.recommended_country);
-  const readiness = estimateReadiness(form);
+  const readiness = report.provenance?.company_readiness ?? "—";
   const dateStr = fmtDate(generatedAt);
 
   return (
@@ -141,7 +141,7 @@ export function PdfReportDocument({
           <Reason n={1} title="Market Opportunity" body={`시장 규모 지표 ${rec.market_size}점(예시 데이터) — 수요 기반과 유통 잠재력을 나타내는 지표입니다.`} />
           <Reason n={2} title="Growth Potential" body={`성장성 ${rec.growth_potential}점(예시 데이터) — 수요 확대 여력을 나타내는 지표입니다.`} />
           <Reason n={3} title="Risk Level" body={`${rec.data_source === "K-SURE" ? "K-SURE" : "데모"} 위험등급 ${rec.risk_index ?? "—"} (위험점수 ${rec.risk_score ?? "—"}) — 국가·결제 리스크를 반영했습니다.`} />
-          <Reason n={4} title="Strategic Fit" body={`수출 적합도 ${rec.export_fit}점 — 기업 규모·경험과 진입 난이도가 부합합니다.`} />
+          <Reason n={4} title="Strategic Fit" body={`수출 적합성 ${rec.export_fit}점(예시 데이터) · 경쟁 강도 ${rec.competition_intensity}점(예시 데이터)`} />
           <Reason
             n={5}
             title="Data-Backed Decision"
@@ -152,6 +152,7 @@ export function PdfReportDocument({
             }
           />
         </ol>
+        <ScoreComparison report={report} print />
       </Section>
 
       {/* ═════════ COUNTRY RANKING ═════════ */}
@@ -176,6 +177,7 @@ export function PdfReportDocument({
             ))}
           </tbody>
         </table>
+        <MerchandiseImports countries={report.country_scores} print />
         <FoodImports countries={report.country_scores} form={form} print />
       </Section>
 

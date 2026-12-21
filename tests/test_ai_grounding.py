@@ -189,3 +189,17 @@ def test_reviewer_revision_is_grounded_too(real_ai, monkeypatch):
     assert result["review"]["verdict"] == "revised"
     assert result["review"]["grounding"]["passed"] is False
     assert "Thailand" not in result["executive_summary"]
+
+
+@pytest.mark.parametrize("claim", ["5%", "10 ％", "3.50퍼센트", "75 percent", "75%"])
+def test_steps_and_scores_do_not_justify_pricing_percentages(claim):
+    ai = _ai()
+    ai["market_entry_strategy"]["pricing_strategy"] = f"경쟁사보다 {claim} 저렴하게 판매"
+    result, report = ai_grounding.enforce_grounding(ai, FALLBACK, {**EVIDENCE, "strategy": ai})
+    assert report["replaced_fields"] == ["market_entry_strategy.pricing_strategy"]
+    assert result == FALLBACK
+
+
+def test_supported_rate_and_phase_number_are_preserved():
+    ai = _ai(executive_summary="Vietnam 75점, Phase 1에서 할인율 5.0% 검토")
+    assert ai_grounding.check_grounding(ai, {**EVIDENCE, "discount": "5 퍼센트"}) == []

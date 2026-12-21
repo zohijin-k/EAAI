@@ -23,14 +23,14 @@ export function WhyCountrySection({ country }: { country: CountryScore }) {
     {
       icon: "🌏",
       title: "Market Opportunity",
-      description: `시장 규모 지표 ${country.market_size}점 — 수요 기반과 유통 잠재력이 확인되는 시장입니다.`,
+      description: `시장 규모 예시 점수입니다. 실제 상품 수입액은 아래 표에서 비교할 수 있습니다.`,
       score: country.market_size,
       tone: TONES.blue,
     },
     {
       icon: "📈",
       title: "Growth Potential",
-      description: `성장성 ${country.growth_potential}점 — 향후 수요 확대 여력이 높아 초기 진입 시 선점 효과가 큽니다.`,
+      description: `성장성 예시 점수입니다. 실제 수입액 증감률과 별개로 계산합니다.`,
       score: country.growth_potential,
       tone: TONES.accent,
     },
@@ -44,7 +44,7 @@ export function WhyCountrySection({ country }: { country: CountryScore }) {
     {
       icon: "🎯",
       title: "Strategic Fit",
-      description: `수출 적합도 ${country.export_fit}점 — 기업 규모·경험과 시장 진입 난이도가 잘 맞물립니다.`,
+      description: `기업 특성과 진입 여건을 예시 자료로 비교한 점수입니다. 동점일 때 우선 적용합니다.`,
       score: country.export_fit,
       tone: TONES.violet,
     },

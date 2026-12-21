@@ -33,6 +33,26 @@ try {
   const other = { industry: "machinery", product: "industrial part" };
   assert.equal(render(FoodImports, { form: other, countries: report.country_scores }), "");
   assert(render(FoodImports, { form, countries: [{ country: "Unknown" }] }).includes("자료 없음"));
+  const { MerchandiseImports, ScoreComparison, scoreGap } =
+    await server.ssrLoadModule("/src/components/MarketEvidence.tsx");
+  const goods = render(MerchandiseImports, { countries: report.country_scores });
+  const gap = render(ScoreComparison, { report });
+  for (const output of [goods + gap, pdf]) {
+    assert(output.includes("TM.VAL.MRCH.CD.WT"));
+    assert(output.includes("4,537.8") && output.includes("+19.3%"));
+    assert(output.includes("35,051.9") && output.includes("+4.4%"));
+    assert(output.includes("Vietnam vs United Arab Emirates") && output.includes("7점 차이"));
+    assert(output.includes("+6.85점") && output.includes("-0.60점"));
+  }
+  const unknown = render(MerchandiseImports, { countries: [{ country: "Canada" }] });
+  assert(unknown.includes("자료 없음") && !unknown.includes("NaN"));
+  assert.equal(scoreGap({ ...report, provenance: null }), null);
+  const [one, two] = report.country_scores;
+  const tie = (extra) => scoreGap({ ...report, country_scores: [one, { ...one, country: two.country, ...extra }] });
+  assert(tie({ export_fit: one.export_fit - 1 }).note.includes("수출 적합성 점수"));
+  assert(tie({ growth_potential: one.growth_potential - 1 }).note.includes("성장성 점수"));
+  assert(tie({}).note.includes("기존 후보 순서"));
+  assert.equal(tie({ risk_score: null }), null);
   assert(pdf.includes("선택 국가"));
   assert(pdf.includes(report.provenance.input_sha256));
   assert(pdf.includes(report.provenance.ksure_dataset_sha256));

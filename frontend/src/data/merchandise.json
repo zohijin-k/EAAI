@@ -1,0 +1,32 @@
+{
+  "indicator": "TM.VAL.MRCH.CD.WT",
+  "updated": "2026-12-16",
+  "api": "https://api.worldbank.org/v2/country/USA;VNM;JPN;ARE;DEU/indicator/TM.VAL.MRCH.CD.WT?date=2024:2025&format=json&per_page=100",
+  "source": "https://data.worldbank.org/indicator/TM.VAL.MRCH.CD.WT",
+  "years": [
+    "2024",
+    "2025"
+  ],
+  "usd": {
+    "United States": [
+      3358247000000,
+      3505188000000
+    ],
+    "Vietnam": [
+      380515000000,
+      453778000000
+    ],
+    "Japan": [
+      744548000000,
+      757144000000
+    ],
+    "United Arab Emirates": [
+      524009000000,
+      611243000000
+    ],
+    "Germany": [
+      1414153000000,
+      1538191000000
+    ]
+  }
+}

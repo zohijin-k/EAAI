@@ -38,6 +38,7 @@ def canonical_sha256(value: Any) -> str:
 
 def build_provenance(
     request_payload: Dict[str, Any],
+    company_readiness: int,
     risk_analysis: List[Dict[str, Any]],
     public_data_mode: str,
     ai_mode: str,
@@ -79,6 +80,7 @@ def build_provenance(
         "example_data_version": "2026-12-21.1",
         "risk_mapping_version": "2026-12-21.1",
         "score_weights": dict(WEIGHTS),
+        "company_readiness": company_readiness,
         "public_data_mode": public_data_mode,
         "ai_mode": ai_mode,
         "ksure_dataset_sha256": dataset_sha,

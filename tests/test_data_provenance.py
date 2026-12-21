@@ -190,3 +190,10 @@ def test_invalid_grade_does_not_claim_live_provenance(monkeypatch, grade):
         assert source["risk_index"] is None
         assert source["fallback_reason"] == "invalid_risk_index"
     assert all(c["data_source"] == "mock" for c in body["country_scores"])
+
+
+def test_korean_readiness_is_the_value_used_to_score(monkeypatch):
+    monkeypatch.setenv("PUBLIC_DATA_MODE", "mock")
+    request = main.AnalyzeExportRequest(**dict(SAMPLE, industry="식품", product="김치"))
+    result = main._run_pipeline(request)
+    assert result.provenance["company_readiness"] == 43

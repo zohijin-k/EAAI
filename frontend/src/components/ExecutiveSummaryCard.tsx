@@ -1,37 +1,20 @@
 import { motion } from "framer-motion";
-import type { AnalyzeExportRequest, CountryScore } from "../types/export";
+import type { CountryScore } from "../types/export";
 import { MetricTile } from "./MetricTile";
-
-// 백엔드 company_agent 로직을 미러링해 프론트에서 기업 준비도를 근사 계산한다.
-export function estimateReadiness(form: AnalyzeExportRequest): number {
-  let score = 50;
-  const size: Record<string, number> = { small: 10, medium: 20, large: 25 };
-  const exp: Record<string, number> = { none: 0, beginner: 10, intermediate: 20, advanced: 25 };
-  score += size[form.company_size] ?? 0;
-  score += exp[form.export_experience] ?? 0;
-  if (form.export_experience === "none") score -= 12;
-  else if (form.export_experience === "beginner") score -= 4;
-  const text = `${form.industry} ${form.product}`.toLowerCase();
-  if (["food", "kimchi", "beverage", "snack", "agri", "frozen", "sauce"].some((k) => text.includes(k))) {
-    score -= 5;
-  }
-  return Math.max(35, Math.min(100, score));
-}
 
 export function ExecutiveSummaryCard({
   summary,
   country,
-  form,
+  readiness,
   certCount,
   aiLabel = "AI 문장: 결정적 템플릿(AI_MODE=mock, LLM 미호출)",
 }: {
   summary: string;
   country: CountryScore;
-  form: AnalyzeExportRequest;
+  readiness?: number;
   certCount: number;
   aiLabel?: string;
 }) {
-  const readiness = estimateReadiness(form);
   const riskLabel = country.risk_index ?? "—";
 
   return (
@@ -72,7 +55,7 @@ export function ExecutiveSummaryCard({
             <MetricTile label="Market" value={country.market_size} tone="blue" delay={0} progress={country.market_size} />
             <MetricTile label="Growth" value={country.growth_potential} tone="accent" delay={0.08} progress={country.growth_potential} />
             <MetricTile label="Risk Index" value={riskLabel} tone="amber" delay={0.16} hint={country.risk_score != null ? `위험점수 ${country.risk_score}` : undefined} />
-            <MetricTile label="Readiness" value={readiness} tone="violet" delay={0.24} progress={readiness} />
+            <MetricTile label="Readiness" value={readiness ?? "—"} tone="violet" delay={0.24} progress={readiness} />
           </div>
           <div className="mt-3">
             <MetricTile label="Export Suitability Score" value={country.export_suitability_score} suffix=" /100" tone="navy" delay={0.32} progress={country.export_suitability_score} />
