@@ -1,342 +1,280 @@
-import { TradePanel, marketSources } from "../components/TradePanel";
-import { MerchandiseImports, ScoreComparison } from "../components/MarketEvidence";
+import { useEffect, useRef, type ReactNode } from "react";
+import { localName, TradePanel } from "../components/TradePanel";
+import { MerchandiseImports, ScoreComparison, scoreGap } from "../components/MarketEvidence";
 import { FoodImports } from "../components/FoodImports";
-import { countrySource } from "../utils/sourceLabels";
-import type { ReactNode } from "react";
-import type {
-  AnalyzeExportRequest,
-  AnalyzeExportResponse,
-  CountryScore,
-  DataSourceStatus,
-} from "../types/export";
+import { countrySource, ksureDataLabel } from "../utils/sourceLabels";
+import type { AnalyzeExportRequest, AnalyzeExportResponse, DataSourceStatus } from "../types/export";
+import "./report.css";
 
-/**
- * 전용 PDF Layout — 대시보드 UI를 캡쳐하지 않고 인쇄 친화적인
- * 컨설팅 보고서 전용 레이아웃을 별도로 렌더링한다.
- * (html2canvas가 각 [data-pdf-cover] / [data-pdf-section] 블록을 래스터화)
- */
-
-const NAVY = "#0B1F3A";
-const NAVY2 = "#123C73";
-const ACCENT = "#1da668";
-const BORDER = "#E2E8F0";
-const TEXT = "#0F172A";
-const MUTED = "#64748B";
-const LIGHT = "#F8FAFC";
-
-const CONTENT_W = 760;
-
-const flag = (c: string) =>
-  (({
-    "United States": "US", Vietnam: "VN", "United Arab Emirates": "AE",
-    Japan: "JP", Germany: "DE", China: "CN", Singapore: "SG",
-  } as Record<string, string>)[c] ?? "—");
-
-function fmtDate(d: Date) {
-  const y = d.getFullYear();
-  const m = `${d.getMonth() + 1}`.padStart(2, "0");
-  const day = `${d.getDate()}`.padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-const STATUS_LABEL: Record<string, string> = { live: "LIVE", cached: "CACHED", mock: "MOCK" };
-
-export function PdfReportDocument({
-  report,
-  form,
-  ksureStatus,
-  ksureSource,
-  generatedAt,
-}: {
+type ReportProps = {
   report: AnalyzeExportResponse;
   form: AnalyzeExportRequest;
   ksureStatus: string;
   ksureSource?: DataSourceStatus;
   generatedAt: Date;
-}) {
-  const rec =
-    report.country_scores.find((c) => c.country === report.recommended_country) ??
-    report.country_scores[0]!;
-  const recRisk = report.risk_summary.find((r) => r.country === report.recommended_country);
-  const readiness = report.provenance?.company_readiness ?? "—";
-  const dateStr = fmtDate(generatedAt);
+};
 
-  return (
-    <div
-      data-pdf-root
-      style={{
-        position: "fixed",
-        left: "-12000px",
-        top: 0,
-        width: CONTENT_W,
-        background: "#FFFFFF",
-        color: TEXT,
-        fontFamily:
-          '"Inter","Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif',
-        zIndex: -1,
-      }}
-    >
-      {/* ═════════ COVER ═════════ */}
-      <div data-pdf-cover style={{ width: CONTENT_W, minHeight: 1074, background: "#FFFFFF", position: "relative" }}>
-        {/* top navy band */}
-        <div style={{ background: `linear-gradient(135deg, ${NAVY} 0%, ${NAVY2} 100%)`, padding: "54px 56px 44px", color: "#fff" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 13, fontWeight: 800, letterSpacing: 6, color: "#6EEAB0" }}>EAAI</span>
-            <span style={{ fontSize: 12, color: "#94A3B8" }}>Public Data Contest 2026</span>
-          </div>
-          <p style={{ margin: "48px 0 0", fontSize: 15, fontWeight: 700, letterSpacing: 8, color: "#3DDC97" }}>
-            AI EXPORT REPORT
-          </p>
-          <h1 style={{ margin: "10px 0 0", fontSize: 60, fontWeight: 900, letterSpacing: -1, lineHeight: 1.05 }}>
-            {rec.country}
-          </h1>
-          <p style={{ margin: "14px 0 0", fontSize: 16, color: "#CBD5E1" }}>
-            {form.product} 수출 전략 종합 보고서
-          </p>
-        </div>
+const sizes = { small: "소기업", medium: "중기업", large: "대기업" };
+const experience = { none: "없음", beginner: "초급", intermediate: "중급", advanced: "고급" };
+const risk: Record<string, string> = { Low: "낮음", Medium: "보통", High: "높음", Critical: "매우 높음" };
 
-        {/* score highlight */}
-        <div style={{ display: "flex", gap: 20, padding: "40px 56px 0" }}>
-          <ScoreBox label="Export Suitability Score" value={`${rec.export_suitability_score}`} sub="/ 100" big />
-          <ScoreBox label="Priority" value={rec.priority} />
-          <ScoreBox label="K-SURE" value={STATUS_LABEL[ksureStatus] ?? "MOCK"} sub={rec.risk_index ?? ""} />
-        </div>
-
-        {/* meta table */}
-        <div style={{ padding: "40px 56px 0" }}>
-          <MetaRow k="기업 정보" v={`${form.region} · ${form.industry}`} />
-          <MetaRow k="제품명" v={form.product} />
-          <MetaRow k="추천 국가" v={rec.country} />
-          <MetaRow k="기업 규모 / 수출 경험" v={`${form.company_size} / ${form.export_experience}`} />
-          <MetaRow k="생성일" v={dateStr} />
-        </div>
-
-        {/* footer generated-by */}
-        <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: "22px 56px", borderTop: `2px solid ${ACCENT}`, background: LIGHT }}>
-          <p style={{ margin: 0, fontSize: 12, color: MUTED }}>Generated by</p>
-          <p style={{ margin: "4px 0 0", fontSize: 15, fontWeight: 800, color: NAVY }}>
-            EAAI · Multi-Agent AI · K-SURE Public Data
-          </p>
-        </div>
+export function PdfReportDocument({ report, form, ksureStatus, ksureSource, generatedAt }: ReportProps) {
+  const root = useRef<HTMLDivElement>(null);
+  // Browser printing keeps text selectable. Fit each sheet independently if extra rows wrap.
+  useEffect(() => {
+    const fit = () =>
+      root.current?.querySelectorAll<HTMLElement>("[data-pdf-page]").forEach((el) => {
+        el.style.setProperty("--print-scale", String(Math.min(0.997, 1119 / el.offsetHeight)));
+      });
+    window.addEventListener("beforeprint", fit);
+    return () => window.removeEventListener("beforeprint", fit);
+  }, []);
+  const { country_scores: countries, provenance: prov, strategy } = report;
+  const rec = countries.find((c) => c.country === report.recommended_country) ?? countries[0]!;
+  const name = localName(rec.country);
+  const trade = prov?.trade;
+  const code = trade?.code || form.hs_code;
+  const gap = scoreGap(report);
+  const driver = gap?.differences.reduce((best, item) => (item.points > best.points ? item : best));
+  const comparison =
+    driver && driver.points > 0
+      ? [
+          name,
+          "의 평가에서 ",
+          localName(countries[1].country),
+          "보다 가장 앞선 항목은 ",
+          driver.label,
+          "입니다. 가중치를 반영한 차이는 ",
+          Number((driver.points / 100).toFixed(2)),
+          "점입니다.",
+        ].join("")
+      : gap?.note;
+  const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(generatedAt);
+  const source = prov?.country_risk_sources?.find((r) => r.country === rec.country);
+  const fetched = source?.fetched_at ?? ksureSource?.fetched_at;
+  const timestamp =
+    fetched && Number.isFinite(Date.parse(fetched))
+      ? new Intl.DateTimeFormat("ko-KR", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          timeZone: "Asia/Seoul",
+        }).format(new Date(fetched)) + " (한국 시간)"
+      : "";
+  const totalRisk = report.risk_summary.find((r) => r.country === rec.country)?.overall_risk;
+  const status = source?.risk_data_status ?? ksureStatus;
+  const w = prov?.score_weights;
+  const metrics = [
+    ["시장 규모", rec.market_size, w?.market_size],
+    ["성장성", rec.growth_potential, w?.growth_potential],
+    ["수출 적합성", rec.export_fit, w?.export_fit],
+    ["경쟁 여건", 100 - rec.competition_intensity, w?.competition_score],
+    ["위험 점수", rec.risk_score, w?.risk_score],
+    ["기업 준비도", prov?.company_readiness, w?.company_readiness],
+  ] as const;
+  const page = (number: string, title: string, body: ReactNode) => (
+    <div className="pdf-paper" data-pdf-page={number}>
+      <div className="pdf-mast">
+        <b>
+          <i /> EAAI
+        </b>
+        <span>수출 시장 분석　/　{title}</span>
+        <time>{date}</time>
       </div>
-
-      {/* ═════════ EXECUTIVE SUMMARY ═════════ */}
-      <Section title="Executive Summary" no="01">
-        <p style={{ margin: "0 0 18px", fontSize: 14, lineHeight: 1.9, color: "#334155", whiteSpace: "pre-line" }}>
-          {report.executive_summary}
-        </p>
-        <p style={{ margin: "0 0 10px", fontSize: 11, fontWeight: 800, letterSpacing: 2, color: MUTED }}>KEY METRICS</p>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
-          <Metric label="Market" value={rec.market_size} />
-          <Metric label="Growth" value={rec.growth_potential} />
-          <Metric label="Risk Index" value={rec.risk_index ?? "—"} sub={rec.risk_score != null ? `점수 ${rec.risk_score}` : ""} />
-          <Metric label="Competition" value={rec.competition_intensity} />
-          <Metric label="Readiness" value={readiness} />
-          <Metric label="Final Score" value={rec.export_suitability_score} highlight />
-        </div>
-      </Section>
-
-      {/* ═════════ RECOMMENDATION ═════════ */}
-      <Section title={`Why ${rec.country}?`} no="02">
-        <ol style={{ margin: 0, padding: 0, listStyle: "none" }}>
-          <Reason n={1} title="Market Opportunity" body={`시장 규모 지표 ${rec.market_size}점 · ${marketSources(report.provenance?.trade)[0]}`} />
-          <Reason n={2} title="Growth Potential" body={`성장성 ${rec.growth_potential}점 · ${marketSources(report.provenance?.trade)[1]}`} />
-          <Reason n={3} title="Risk Level" body={`${rec.data_source === "K-SURE" ? "K-SURE" : "데모"} 위험등급 ${rec.risk_index ?? "—"} (위험점수 ${rec.risk_score ?? "—"}) — 국가·결제 리스크를 반영했습니다.`} />
-          <Reason n={4} title="Strategic Fit" body={`수출 적합성 ${rec.export_fit}점(예시 데이터) · 경쟁 강도 ${rec.competition_intensity}점(예시 데이터)`} />
-          <Reason
-            n={5}
-            title="Data-Backed Decision"
-            body={
-              ksureStatus === "live" || ksureStatus === "cached"
-                ? `${STATUS_LABEL[ksureStatus]} 상태의 K-SURE 공공데이터가 최종 점수에 실제 반영되었습니다.`
-                : "K-SURE 실데이터를 쓰지 못해 위험 점수는 데모(예시) 위험등급으로 계산했습니다."
-            }
-          />
-        </ol>
-        <ScoreComparison report={report} print />
-      </Section>
-
-      {/* ═════════ COUNTRY RANKING ═════════ */}
-      <Section title="Country Ranking · TOP 3" no="03">
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-          <thead>
-            <tr style={{ background: NAVY, color: "#fff" }}>
-              <Th>Rank</Th><Th align="left">Country</Th><Th>Score</Th><Th>Risk</Th><Th>위험 자료 · 업종</Th><Th>Growth</Th><Th>Competition</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.country_scores.slice(0, 4).map((c, i) => (
-              <tr key={c.country} style={{ background: i % 2 ? LIGHT : "#fff", borderBottom: `1px solid ${BORDER}` }}>
-                <Td><b>{["🥇 1", "🥈 2", "🥉 3"][i] ?? "선택 국가"}</b></Td>
-                <Td align="left"><b>{c.country}</b> <span style={{ color: MUTED }}>({flag(c.country)})</span></Td>
-                <Td><b style={{ color: ACCENT }}>{c.export_suitability_score}</b></Td>
-                <Td>{c.risk_index ?? riskLabel(c, report)}</Td>
-                <Td>{countrySource(report.provenance, c.country)}</Td>
-                <Td>{c.growth_potential}</Td>
-                <Td>{c.competition_intensity}</Td>
+      {body}
+      <div className="pdf-folio">
+        <b>EAAI</b>
+        <span>수출 시장 분석 보고서　·　{form.product}</span>
+        <strong>{number}　/　03</strong>
+      </div>
+    </div>
+  );
+  const text = (value: string) =>
+    value
+      .split(rec.country)
+      .join(name)
+      .split("Arabic Labeling Review")
+      .join("아랍어 표시사항 검토")
+      .split("Import food safety inspection")
+      .join("수입 식품 안전 검사")
+      .split("Halal Review if applicable")
+      .join("해당 시 할랄 요건 검토");
+  return (
+    <div ref={root} data-pdf-root>
+      {page(
+        "01",
+        "분석 요약",
+        <>
+          <div className="pdf-lead">
+            <div>
+              <p>{form.product}　/　추천 시장</p>
+              <h1>{name}</h1>
+              <span>
+                {form.region} · {form.industry} · {sizes[form.company_size]}　 |　 수출 경험{" "}
+                {experience[form.export_experience]}
+              </span>
+            </div>
+            <div className="pdf-total">
+              <p>수출 적합도</p>
+              <b>{rec.export_suitability_score}</b> / 100
+            </div>
+          </div>
+          <div className="pdf-brief">
+            <div>
+              <small>목표 국가</small>
+              <b>{localName(form.target_country) || "미지정"}</b>
+            </div>
+            <div>
+              <small>품목 코드</small>
+              <b>{code ? (code.length === 10 ? "HSK " : "HS ") + code : "미지정"}</b>
+            </div>
+            <div>
+              <small>추천국 위험등급</small>
+              <b>{rec.risk_index ?? "미확인"}</b>
+            </div>
+            <div>
+              <small>1·2위 격차</small>
+              <b>{gap?.result ?? "비교 불가"}</b>
+            </div>
+          </div>
+          <h2>후보국 순위</h2>
+          <table className="pdf-rank">
+            <thead>
+              <tr>
+                <th>순위</th>
+                <th>후보국</th>
+                <th>적합도</th>
+                <th>등급</th>
+                <th>위험 자료와 업종 기준</th>
               </tr>
+            </thead>
+            <tbody>
+              {countries.slice(0, 4).map((c, i) => (
+                <tr key={c.country}>
+                  <td>{i === 3 ? "선택 국가" : i + 1}</td>
+                  <td>
+                    <b>{localName(c.country)}</b>
+                    {localName(c.country) !== c.country && <small>{c.country}</small>}
+                  </td>
+                  <td>
+                    <b>{c.export_suitability_score}점</b>
+                  </td>
+                  <td>{c.risk_index ?? "—"}</td>
+                  <td>{countrySource(prov, c.country)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h2>{name}의 점수 구성</h2>
+          <div className="pdf-measures">
+            {metrics.map(([key, value, weight]) => (
+              <div key={key}>
+                <p>
+                  {key}
+                  <small>{weight != null ? Math.round(weight * 100) + "%" : ""}</small>
+                  <b>{value ?? "—"}</b>
+                </p>
+                <div>
+                  <i style={{ width: (value ?? 0) + "%" }} />
+                </div>
+              </div>
             ))}
-          </tbody>
-        </table>
-        <MerchandiseImports countries={report.country_scores} print />
-        <FoodImports countries={report.country_scores} form={form} print />
-      </Section>
-
-      {/* ═════════ PUBLIC DATA ═════════ */}
-      <Section title="품목별 통계" no="03B">
-        <TradePanel report={report} print />
-      </Section>
-      <Section title="Public Data · K-SURE" no="04">
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-          <tbody>
-            <KV k="Status" v={STATUS_LABEL[ksureStatus] ?? "MOCK"} strong />
-            <KV k="Risk Index" v={rec.risk_index ?? "—"} />
-            <KV k="Matched Industry" v={rec.matched_industry ?? ksureSource?.industry_matched ?? "기본"} />
-            <KV k="Dataset" v={ksureSource?.dataset_name ?? "한국무역보험공사_국가별 업종별 위험지수"} />
-            <KV k="Fetched Time" v={ksureSource?.fetched_at ? ksureSource.fetched_at.replace("T", " ") : "—"} />
-            <KV k="입력 SHA-256" v={report.provenance?.input_sha256 ?? "미기록"} />
-            <KV k="K-SURE SHA-256" v={report.provenance?.ksure_dataset_sha256 ?? "사용 자료 없음"} />
-            <KV k="산식 / 예시 / 매핑 버전" v={[report.provenance?.score_engine_version,
-              report.provenance?.example_data_version, report.provenance?.risk_mapping_version]
-              .map((id) => id ?? "미기록").join(" / ")} />
-            <KV k="Overall Risk" v={recRisk?.overall_risk ?? "—"} />
-            {/* PDF 만 받은 사람도 실데이터와 예시 데이터의 범위를 알 수 있게 한다. */}
-            <KV k="인증 · 환율" v="예시 자료" />
-          </tbody>
-        </table>
-      </Section>
-
-      {/* ═════════ STRATEGY ═════════ */}
-      <Section title="Export Strategy" no="05">
-        <StrategyRow title="Market Entry" body={report.strategy.market_entry} />
-        <StrategyRow title="Positioning" body={report.strategy.positioning} />
-        <StrategyRow title="Channel" body={report.strategy.channel_strategy} />
-        <StrategyRow title="Pricing" body={report.strategy.pricing_strategy} />
-        <div style={{ marginTop: 12, padding: "12px 16px", background: "#eefdf6", border: `1px solid #d0f9e6`, borderRadius: 8 }}>
-          <p style={{ margin: 0, fontSize: 11, fontWeight: 800, letterSpacing: 1, color: ACCENT }}>EXPECTED BENEFIT</p>
-          <p style={{ margin: "4px 0 0", fontSize: 13, color: "#334155" }}>
-            초기 진입 리스크를 낮추고 브랜드 신뢰와 채널을 확보해 정상 마진 전환 시점을 최적화합니다.
+          </div>
+          <p className="pdf-note">{comparison ?? "각 항목의 점수에 가중치를 곱한 뒤 합산합니다."}</p>
+          <ScoreComparison report={report} print />
+        </>,
+      )}
+      {page(
+        "02",
+        "무역 통계",
+        <>
+          <h1>{form.product} 무역 통계</h1>
+          <TradePanel report={report} print />
+          <h2>국가별 시장 배경</h2>
+          <MerchandiseImports countries={countries} print />
+          <FoodImports countries={countries} form={form} print />
+          <div className="pdf-callout">
+            <b>통계를 읽을 때</b>
+            <p>
+              수입액은 해당 국가가 전 세계에서 들여온 금액입니다. 한국 수출액의 증감률은 한국에서 해당 국가로
+              보낸 금액의 변화로, 현지 수요 전체의 성장률과 차이가 있습니다.
+            </p>
+          </div>
+        </>,
+      )}
+      {page(
+        "03",
+        "진출 전략",
+        <>
+          <h1>{name} 진출 계획</h1>
+          <p className="pdf-intro">
+            {form.product}　·　{prov?.ai_generated_fields?.length ? "AI 작성 문장 포함" : "기본 전략 문안"}
+            　/　인증과 환율 정보는 예시입니다.
           </p>
-        </div>
-      </Section>
-
-      {/* ═════════ ROADMAP ═════════ */}
-      <Section title="Execution Roadmap" no="06">
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
-          <thead>
-            <tr style={{ background: NAVY, color: "#fff" }}>
-              <Th align="left">Phase</Th><Th align="left">Milestone</Th><Th align="left">Expected Output</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.roadmap.map((s, i) => (
-              <tr key={s.phase} style={{ background: i % 2 ? LIGHT : "#fff", borderBottom: `1px solid ${BORDER}` }}>
-                <Td align="left"><b>{s.phase}</b></Td>
-                <Td align="left">{s.action}</Td>
-                <Td align="left" muted>{s.expected_output}</Td>
-              </tr>
+          <div className="pdf-plan">
+            {[
+              ["시장 진입", strategy.market_entry],
+              ["제품 제안", strategy.positioning],
+              ["유통 채널", strategy.channel_strategy],
+              ["가격 정책", strategy.pricing_strategy],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <b>{label}</b>
+                <p>{text(value)}</p>
+              </div>
             ))}
-          </tbody>
-        </table>
-
-        {/* footer */}
-        <div style={{ marginTop: 26, paddingTop: 16, borderTop: `2px solid ${NAVY}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div>
-            <p style={{ margin: 0, fontSize: 11, color: MUTED }}>Generated by</p>
-            <p style={{ margin: "2px 0 0", fontSize: 14, fontWeight: 800, color: NAVY }}>EAAI · Multi-Agent AI</p>
           </div>
-          <div style={{ textAlign: "right" }}>
-            <p style={{ margin: 0, fontSize: 11, color: MUTED }}>Version 1.0 · {dateStr}</p>
-            <p style={{ margin: "2px 0 0", fontSize: 12, fontWeight: 700, color: NAVY }}>Public Data Contest 2026</p>
+          <h2>단계별 실행 계획</h2>
+          <table className="pdf-steps">
+            <thead>
+              <tr>
+                <th>단계</th>
+                <th>할 일</th>
+                <th>확인할 내용</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.roadmap.map((s, i) => (
+                <tr key={i}>
+                  <td>0{i + 1}</td>
+                  <td>
+                    <b>{s.action}</b>
+                  </td>
+                  <td>{text(s.expected_output)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h2>위험 자료와 분석 기준</h2>
+          <p className="pdf-origin">
+            {ksureDataLabel(status)}　·　
+            {rec.matched_industry ?? ksureSource?.industry_matched ?? "업종 미확인"}　·　종합 위험{" "}
+            {totalRisk ? (risk[totalRisk] ?? totalRisk) : "미확인"}
+          </p>
+          <p className="pdf-note">
+            {ksureSource?.dataset_name ?? "한국무역보험공사 국가별 업종별 위험지수"}　{timestamp}
+          </p>
+          <div className="pdf-trace">
+            <p>
+              <b>산식 / 예시 / 매핑 버전</b>
+              {[prov?.score_engine_version, prov?.example_data_version, prov?.risk_mapping_version]
+                .map((id) => id ?? "미기록")
+                .join(" / ")}
+            </p>
+            <p>
+              <b>입력 SHA-256</b>
+              {prov?.input_sha256 ?? "미기록"}
+            </p>
+            <p>
+              <b>K-SURE SHA-256</b>
+              {prov?.ksure_dataset_sha256 ?? "사용 자료 없음"}
+            </p>
           </div>
-        </div>
-      </Section>
+          <p className="pdf-note">
+            후보국을 비교하기 위한 참고 자료입니다. 계약 전에는 수입국의 최신 통관·표시 요건과 거래 상대방의
+            결제 조건을 별도로 확인하세요.
+          </p>
+        </>,
+      )}
     </div>
-  );
-}
-
-/* ───────── helpers ───────── */
-
-function riskLabel(c: CountryScore, report: AnalyzeExportResponse): string {
-  const r = report.risk_summary.find((x) => x.country === c.country);
-  return r?.overall_risk ?? "—";
-}
-
-function Section({ title, no, children }: { title: string; no: string; children: ReactNode }) {
-  return (
-    <div data-pdf-section style={{ width: CONTENT_W, padding: "40px 56px", boxSizing: "border-box", background: "#fff" }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 20, borderBottom: `2px solid ${NAVY}`, paddingBottom: 10 }}>
-        <span style={{ fontSize: 13, fontWeight: 900, color: ACCENT, letterSpacing: 2 }}>{no}</span>
-        <h2 style={{ margin: 0, fontSize: 24, fontWeight: 900, color: NAVY, letterSpacing: -0.3 }}>{title}</h2>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function ScoreBox({ label, value, sub, big }: { label: string; value: string; sub?: string; big?: boolean }) {
-  return (
-    <div style={{ flex: 1, border: `1px solid ${BORDER}`, borderRadius: 12, padding: "18px 20px", background: LIGHT }}>
-      <p style={{ margin: 0, fontSize: 10.5, fontWeight: 800, letterSpacing: 1.4, color: MUTED, textTransform: "uppercase" }}>{label}</p>
-      <p style={{ margin: "8px 0 0", fontSize: big ? 46 : 30, fontWeight: 900, color: big ? ACCENT : NAVY, lineHeight: 1 }}>
-        {value}
-        {sub ? <span style={{ fontSize: 14, color: MUTED, fontWeight: 700 }}> {sub}</span> : null}
-      </p>
-    </div>
-  );
-}
-
-function MetaRow({ k, v }: { k: string; v: string }) {
-  return (
-    <div style={{ display: "flex", padding: "12px 0", borderBottom: `1px solid ${BORDER}` }}>
-      <span style={{ width: 200, fontSize: 12.5, fontWeight: 700, color: MUTED }}>{k}</span>
-      <span style={{ flex: 1, fontSize: 14, fontWeight: 700, color: TEXT }}>{v}</span>
-    </div>
-  );
-}
-
-function Metric({ label, value, sub, highlight }: { label: string; value: number | string; sub?: string; highlight?: boolean }) {
-  return (
-    <div style={{ border: `1px solid ${highlight ? "#a3f3cd" : BORDER}`, background: highlight ? "#eefdf6" : "#fff", borderRadius: 10, padding: "14px 16px" }}>
-      <p style={{ margin: 0, fontSize: 10.5, fontWeight: 800, letterSpacing: 1, color: MUTED, textTransform: "uppercase" }}>{label}</p>
-      <p style={{ margin: "6px 0 0", fontSize: 28, fontWeight: 900, color: highlight ? ACCENT : NAVY, lineHeight: 1 }}>{value}</p>
-      {sub ? <p style={{ margin: "3px 0 0", fontSize: 11, color: MUTED }}>{sub}</p> : null}
-    </div>
-  );
-}
-
-function Reason({ n, title, body }: { n: number; title: string; body: string }) {
-  return (
-    <li style={{ display: "flex", gap: 16, padding: "14px 0", borderBottom: `1px solid ${BORDER}` }}>
-      <span style={{ flexShrink: 0, width: 34, height: 34, borderRadius: 8, background: NAVY, color: "#fff", fontSize: 16, fontWeight: 900, display: "flex", alignItems: "center", justifyContent: "center" }}>{n}</span>
-      <div>
-        <p style={{ margin: 0, fontSize: 15, fontWeight: 800, color: NAVY }}>{title}</p>
-        <p style={{ margin: "4px 0 0", fontSize: 13, lineHeight: 1.7, color: "#475569" }}>{body}</p>
-      </div>
-    </li>
-  );
-}
-
-function StrategyRow({ title, body }: { title: string; body: string }) {
-  return (
-    <div style={{ padding: "12px 0", borderBottom: `1px solid ${BORDER}` }}>
-      <p style={{ margin: 0, fontSize: 13, fontWeight: 800, color: ACCENT, letterSpacing: 0.5 }}>{title}</p>
-      <p style={{ margin: "5px 0 0", fontSize: 13, lineHeight: 1.8, color: "#334155" }}>{body}</p>
-    </div>
-  );
-}
-
-function Th({ children, align = "center" }: { children: ReactNode; align?: "left" | "center" }) {
-  return <th style={{ padding: "11px 12px", textAlign: align, fontSize: 11.5, fontWeight: 800, letterSpacing: 0.5 }}>{children}</th>;
-}
-function Td({ children, align = "center", muted }: { children: ReactNode; align?: "left" | "center"; muted?: boolean }) {
-  return <td style={{ padding: "11px 12px", textAlign: align, fontSize: 12.5, color: muted ? MUTED : TEXT }}>{children}</td>;
-}
-function KV({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
-  return (
-    <tr style={{ borderBottom: `1px solid ${BORDER}` }}>
-      <td style={{ padding: "12px 14px", width: 200, fontSize: 12.5, fontWeight: 700, color: MUTED, background: LIGHT }}>{k}</td>
-      <td style={{ padding: "12px 14px", wordBreak: "break-all", fontSize: 13.5, fontWeight: strong ? 900 : 600, color: strong ? ACCENT : TEXT }}>{v}</td>
-    </tr>
   );
 }

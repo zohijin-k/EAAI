@@ -46,7 +46,7 @@
 | :---: | :---: | :---: |
 | [![추천 시장과 국가별 수출 적합도](docs/screenshots/mobile-summary.jpg)](docs/screenshots/mobile-summary.jpg) | [![아랍에미리트의 시장 규모, 성장성, 경쟁 여건 등 여섯 항목](docs/screenshots/mobile-compare.jpg)](docs/screenshots/mobile-compare.jpg) | [![아랍에미리트의 K-SURE 위험등급 RI2와 세부 위험 예시](docs/screenshots/mobile-risk.jpg)](docs/screenshots/mobile-risk.jpg) |
 
-**후보국**을 바꾸면 해당 국가의 점수와 위험 근거를 이어서 볼 수 있습니다. **PDF 저장**으로 국가 순위, 품목별 통계, 자료 출처와 실행 계획을 한 파일에 저장합니다.
+**후보국**을 바꾸면 해당 국가의 점수와 위험 근거를 이어서 볼 수 있습니다. **PDF 저장**을 누르면 분석 요약, 품목별 무역 통계, 진출 계획을 A4 3쪽으로 내려받습니다. 텍스트를 검색하거나 복사하려면 분석 후 Chrome의 인쇄 메뉴에서 **PDF로 저장**을 선택하세요.
 
 ## 핵심 기능
 

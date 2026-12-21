@@ -467,7 +467,7 @@ export function ReportDashboard({ report, submittedForm: form, presentation, sec
           </div>
         </main>
       )}
-      <div ref={root} aria-hidden className="no-print pointer-events-none">
+      <div ref={root} aria-hidden className="pdf-host pointer-events-none">
         <PdfReportDocument
           report={report}
           form={form}

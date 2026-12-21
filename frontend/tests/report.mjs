@@ -58,6 +58,10 @@ try {
   assert(tie({ growth_potential: one.growth_potential - 1 }).note.includes("성장성 점수"));
   assert(tie({}).note.includes("기존 후보 순서"));
   assert.equal(tie({ risk_score: null }), null);
+  assert.equal((pdf.match(/data-pdf-page=/g) || []).length, 3);
+  assert.deepEqual(pdf.split('data-pdf-page=').slice(1).map(page =>
+    ["후보국 순위", "무역 통계", "단계별 실행 계획"].filter(title=>page.includes(title))
+  ), [["후보국 순위"], ["무역 통계"], ["단계별 실행 계획"]]);
   assert(pdf.includes("선택 국가"));
   assert(pdf.includes(report.provenance.input_sha256));
   assert(pdf.includes(report.provenance.ksure_dataset_sha256));

@@ -1,0 +1,415 @@
+[data-pdf-root] {
+  position: fixed;
+  top: 0;
+  left: -12000px;
+  width: 794px;
+  z-index: -1;
+  color: #182c47;
+  background: white;
+  font:
+    15px/1.55 "Pretendard",
+    "Apple SD Gothic Neo",
+    "Malgun Gothic",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  --ink: #0c2546;
+  --teal: #007669;
+  --muted: #51657b;
+  --rule: #dbe4eb;
+}
+[data-pdf-root] .pdf-paper {
+  box-sizing: border-box;
+  width: 794px;
+  min-height: 1122px;
+  padding: 37px 46px 30px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+.pdf-paper .pdf-mast,
+.pdf-paper .pdf-folio {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.pdf-paper .pdf-mast {
+  padding-bottom: 15px;
+  border-bottom: 2px solid var(--ink);
+  margin-bottom: 24px;
+}
+.pdf-paper .pdf-mast b {
+  display: flex;
+  align-items: center;
+  font:
+    bold 24px Arial,
+    sans-serif;
+  letter-spacing: -1px;
+  color: var(--ink);
+}
+.pdf-paper .pdf-mast i {
+  display: inline-block;
+  width: 8px;
+  height: 18px;
+  background: var(--teal);
+  margin-right: 6px;
+}
+.pdf-paper .pdf-mast time,
+.pdf-paper .pdf-folio strong {
+  margin-left: auto;
+  letter-spacing: 0.04em;
+}
+.pdf-paper .pdf-folio {
+  margin-top: auto;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+}
+.pdf-paper .pdf-folio b,
+.pdf-paper .pdf-folio strong {
+  color: var(--ink);
+}
+
+.pdf-paper > h1,
+.pdf-paper .pdf-lead h1 {
+  font-size: 33px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  color: var(--ink);
+  margin: 0;
+}
+.pdf-paper > h2 {
+  font-size: 21px;
+  line-height: 1.4;
+  font-weight: 800;
+  margin: 21px 0 10px;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+.pdf-paper .pdf-intro {
+  color: var(--muted);
+  margin: 7px 0 16px;
+}
+.pdf-paper .pdf-lead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 30px 26px;
+  background: #0c274a;
+  color: white;
+  border-radius: 14px;
+}
+.pdf-paper .pdf-lead h1 {
+  font-size: 43px;
+  margin: 6px 0;
+  color: white;
+}
+.pdf-paper .pdf-lead p {
+  font-size: 15px;
+  font-weight: 700;
+  color: #82e4cf;
+}
+.pdf-paper .pdf-lead span {
+  color: #dfebf8;
+  font-size: 14px;
+}
+.pdf-paper .pdf-total {
+  flex: none;
+  text-align: right;
+  color: #becfe0;
+}
+.pdf-paper .pdf-total b {
+  font-size: 60px;
+  letter-spacing: -0.05em;
+  line-height: 1.25;
+  color: white;
+}
+.pdf-paper .pdf-brief {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 1.25fr 1fr;
+  padding: 17px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.pdf-paper .pdf-brief > div {
+  padding-left: 18px;
+  border-left: 1px solid var(--rule);
+}
+.pdf-paper .pdf-brief > div:first-child {
+  padding-left: 3px;
+  border: 0;
+}
+.pdf-paper small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.pdf-paper .pdf-brief b {
+  font-size: 17px;
+  color: var(--ink);
+}
+.pdf-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pdf-paper table :is(th, td) {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+}
+.pdf-paper table thead th {
+  background: #edf2f7;
+  color: #334c65;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pdf-paper .pdf-rank,
+.pdf-paper .pdf-steps {
+  text-align: left;
+}
+.pdf-paper .pdf-rank th,
+.pdf-paper .pdf-steps th {
+  text-align: inherit;
+}
+.pdf-paper .pdf-rank :is(td, th):first-child,
+.pdf-paper .pdf-steps :is(td, th):first-child {
+  width: 64px;
+  text-align: center;
+}
+.pdf-paper .pdf-rank td:last-child {
+  font-size: 13px;
+}
+.pdf-paper .pdf-rank tbody tr:first-child {
+  background: #eaf8f5;
+  color: #00675a;
+}
+.pdf-paper .pdf-rank td:nth-child(3) {
+  font-size: 17px;
+}
+.pdf-paper .pdf-measures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px 34px;
+}
+.pdf-paper .pdf-measures p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+}
+.pdf-paper .pdf-measures b {
+  margin-left: auto;
+  font-size: 16px;
+}
+.pdf-paper .pdf-measures > div > div {
+  background: #e5edf4;
+  border-radius: 5px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.pdf-paper .pdf-measures i {
+  display: block;
+  background: #187b76;
+  height: 7px;
+  border-radius: 5px;
+}
+.pdf-paper .pdf-note {
+  margin: 11px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.pdf-paper [data-score-gap] {
+  padding: 16px 18px;
+  background: #f1f5f9;
+  border-radius: 10px;
+}
+.pdf-paper [data-score-gap] h3 span {
+  font-size: 15px;
+}
+.pdf-paper [data-score-gap] dl {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+}
+.pdf-paper [data-score-gap] dl > div {
+  background: white;
+  padding: 9px 7px;
+}
+.pdf-paper [data-score-gap] dd {
+  font-size: 16px;
+  font-weight: 700;
+}
+.pdf-paper [data-score-gap] p,
+.pdf-paper [data-merchandise] p {
+  font-size: 13px;
+}
+.pdf-paper .printed {
+  background: white;
+  padding: 0;
+  font-size: 14px;
+  color: #182c47;
+}
+.pdf-paper .printed .trade-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pdf-paper .printed .trade-heading h2 {
+  font-weight: 800;
+  font-size: 19px;
+}
+.pdf-paper .printed .trade-heading span {
+  color: var(--teal);
+  font-size: 14px;
+}
+.pdf-paper .printed p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 8px 0;
+  color: var(--muted);
+}
+.pdf-paper .printed p:last-child {
+  font-size: 11px;
+  word-break: break-all;
+}
+.pdf-paper .printed table :is(th, td) {
+  padding: 6px 8px;
+  font-size: 14px;
+}
+.pdf-paper .printed tr.first {
+  background: #eaf8f5;
+  color: #00675a;
+}
+.pdf-paper [data-change="up"] {
+  color: #007463;
+}
+.pdf-paper [data-change="down"] {
+  color: #ae3b36;
+}
+.pdf-paper [data-merchandise] {
+  margin-top: 0 !important;
+}
+.pdf-paper h3 {
+  font-size: 16px;
+}
+.pdf-paper .pdf-callout {
+  margin-top: 12px;
+  padding: 10px 16px;
+  background: #eff7f7;
+  color: #254555;
+  font-size: 14px;
+  border-left: 4px solid var(--teal);
+}
+.pdf-paper .pdf-callout b {
+  color: var(--teal);
+}
+.pdf-paper .pdf-plan {
+  border-top: 1px solid var(--rule);
+}
+.pdf-paper .pdf-plan > div {
+  display: flex;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--rule);
+  line-height: 1.65;
+}
+.pdf-paper .pdf-plan b {
+  color: var(--teal);
+  width: 108px;
+  flex: none;
+}
+.pdf-paper .pdf-steps td:nth-child(2) {
+  width: 202px;
+}
+.pdf-paper .pdf-steps td:first-child {
+  color: var(--teal);
+  font-weight: 750;
+}
+.pdf-paper .pdf-origin {
+  font-weight: 700;
+  color: var(--teal);
+}
+.pdf-paper .pdf-trace {
+  background: #f3f6f9;
+  padding: 12px 16px;
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.85;
+  word-break: break-all;
+}
+.pdf-paper .pdf-trace b {
+  display: inline-block;
+  width: 145px;
+}
+
+.pdf-paper > :nth-last-child(2) {
+  margin-bottom: 20px;
+}
+
+.pdf-paper .pdf-total b {
+  display: inline-block;
+  margin-right: 5px;
+}
+
+.pdf-paper[data-pdf-page="02"] h1 {
+  margin-bottom: 16px;
+}
+.pdf-paper [data-merchandise] table {
+  margin: 6px 0;
+}
+.pdf-paper [data-merchandise] table :is(td, th) {
+  padding-block: 5px;
+}
+.pdf-paper .printed table {
+  margin: 0 0 6px;
+}
+.pdf-paper .printed .trade-unit {
+  margin: 4px 0;
+}
+.pdf-paper .printed p {
+  margin: 6px 0;
+}
+.pdf-paper .printed p.trade-warning {
+  color: #924817;
+}
+.pdf-paper .printed .trade-heading h2 {
+  font-size: 16px;
+}
+
+@page export-report {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  body:has([data-pdf-root]) :is(#root, .ocean, .shell, .pdf-host, [data-pdf-root]) {
+    display: block !important;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    position: static;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    background: white;
+    print-color-adjust: exact;
+  }
+  body:has([data-pdf-root]) :is(#root, .shell) > :not(:has([data-pdf-root])) {
+    display: none !important;
+  }
+  [data-pdf-root] .pdf-paper {
+    page: export-report;
+    margin-inline: auto;
+    zoom: var(--print-scale, 0.98);
+    break-after: page;
+  }
+  [data-pdf-root] .pdf-paper:last-child {
+    break-after: auto;
+  }
+}
