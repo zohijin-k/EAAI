@@ -161,9 +161,9 @@ export function PdfReportDocument({
             </tr>
           </thead>
           <tbody>
-            {report.country_scores.slice(0, 3).map((c, i) => (
+            {report.country_scores.slice(0, 4).map((c, i) => (
               <tr key={c.country} style={{ background: i % 2 ? LIGHT : "#fff", borderBottom: `1px solid ${BORDER}` }}>
-                <Td><b>{["🥇 1", "🥈 2", "🥉 3"][i] ?? i + 1}</b></Td>
+                <Td><b>{["🥇 1", "🥈 2", "🥉 3"][i] ?? "선택 국가"}</b></Td>
                 <Td align="left"><b>{c.country}</b> <span style={{ color: MUTED }}>({flag(c.country)})</span></Td>
                 <Td><b style={{ color: ACCENT }}>{c.export_suitability_score}</b></Td>
                 <Td>{c.risk_index ?? riskLabel(c, report)}</Td>

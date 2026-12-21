@@ -1,12 +1,16 @@
 from typing import Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from services.input_terms import canonical_country
 
 
 class AnalyzeExportRequest(BaseModel):
-    region: str = Field(..., description="Company headquarters or operating region")
-    industry: str = Field(..., description="Industry category")
-    product: str = Field(..., description="Product name or description")
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    region: str = Field(..., min_length=1, max_length=100, description="Company headquarters or operating region")
+    industry: str = Field(..., min_length=1, max_length=100, description="Industry category")
+    product: str = Field(..., min_length=1, max_length=200, description="Product name or description")
     company_size: Literal["small", "medium", "large"] = Field(
         ..., description="Company size"
     )
@@ -15,8 +19,14 @@ class AnalyzeExportRequest(BaseModel):
     )
     target_country: Optional[str] = Field(
         default=None,
+        max_length=60,
         description="Optional preferred target country",
     )
+
+    @field_validator("target_country")
+    @classmethod
+    def _canonical_target(cls, value: Optional[str]) -> Optional[str]:
+        return canonical_country(value)
 
 
 class NormalizedMarketData(BaseModel):
@@ -79,6 +89,8 @@ class CountryScore(BaseModel):
     risk_score: Optional[int] = None
     matched_industry: Optional[str] = None
     data_source: Optional[str] = None
+    # 사용자가 고른 국가. 상위 3개에 들지 못해도 목록 끝에 함께 내려간다.
+    preferred: bool = False
 
 
 class RiskSummary(BaseModel):

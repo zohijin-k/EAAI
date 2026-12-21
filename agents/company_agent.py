@@ -1,6 +1,7 @@
 from typing import Dict, List
 
 from schemas import AnalyzeExportRequest
+from services.input_terms import FOOD_KO
 
 
 def analyze_company(payload: AnalyzeExportRequest) -> Dict[str, object]:
@@ -77,5 +78,5 @@ def analyze_company(payload: AnalyzeExportRequest) -> Dict[str, object]:
 
 def _is_food_related(industry: str, product: str) -> bool:
     text = "%s %s" % (industry.lower(), product.lower())
-    keywords = ["food", "kimchi", "beverage", "snack", "agri", "frozen", "sauce"]
+    keywords = ["food", "kimchi", "beverage", "snack", "agri", "frozen", "sauce", *FOOD_KO]
     return any(keyword in text for keyword in keywords)

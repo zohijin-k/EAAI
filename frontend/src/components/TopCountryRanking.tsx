@@ -34,12 +34,21 @@ const RANK_CFG = [
     scoreColor: "#B45309",
     bar: "bronze" as const,
   },
+  {
+    label: "내가 고른 국가 · 상위 3개 밖",
+    crown: "📍",
+    border: "border-slate-200",
+    headerBg: "from-white to-white",
+    shadow: "",
+    badge: "bg-slate-50 text-slate-600 border-slate-200",
+    scoreColor: "#64748B",
+    bar: "silver" as const,
+  },
 ];
 
 export function TopCountryRanking({ countries }: { countries: CountryScore[] }) {
-  const top = [...countries]
-    .sort((a, b) => b.export_suitability_score - a.export_suitability_score)
-    .slice(0, 3);
+  // 서버가 점수순으로 정렬해 보낸다. 4번째는 상위 3개에 들지 못한 '내가 고른 국가'뿐이다.
+  const top = countries.slice(0, RANK_CFG.length);
 
   return (
     <div className="space-y-4">

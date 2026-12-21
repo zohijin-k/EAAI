@@ -101,7 +101,9 @@ def test_golden_demo_scores(mock_env):
     result = main._run_pipeline(AnalyzeExportRequest(**DEMO)).model_dump()
     got = [(c["country"], c["export_suitability_score"], c["risk_index"]) for c in result["country_scores"]]
     # 값이 바뀌어야 하는 변경이라면 이 기대값과 SCORE_ENGINE_VERSION 을 함께 갱신한다.
-    assert got == [("Vietnam", 75, "RI3"), ("United Arab Emirates", 72, "RI3"), ("Japan", 72, "RI2")]
+    # 마지막 United States 는 상위 3개 밖이지만 사용자가 고른 국가라 함께 내려온다(산식은 그대로).
+    assert got == [("Vietnam", 75, "RI3"), ("United Arab Emirates", 72, "RI3"), ("Japan", 72, "RI2"),
+                   ("United States", 65, "RI4")]
     assert result["recommended_country"] == "Vietnam"
     assert result["provenance"]["score_engine_version"] == "2"
 

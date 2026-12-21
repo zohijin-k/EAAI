@@ -1,6 +1,7 @@
 from typing import Dict, List
 
 from schemas import AnalyzeExportRequest
+from services.input_terms import FOOD_KO
 from services.public_data_service import get_country_market_data
 
 
@@ -78,4 +79,4 @@ def _calculate_export_fit(
 
 def _is_food_related(industry: str, product: str) -> bool:
     text = "%s %s" % (industry.lower(), product.lower())
-    return any(keyword in text for keyword in ["food", "kimchi", "beverage", "snack"])
+    return any(keyword in text for keyword in ["food", "kimchi", "beverage", "snack", *FOOD_KO])
