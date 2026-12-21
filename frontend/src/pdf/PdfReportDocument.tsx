@@ -1,3 +1,4 @@
+import { countrySource } from "../utils/sourceLabels";
 import type { ReactNode } from "react";
 import type {
   AnalyzeExportRequest,
@@ -157,7 +158,7 @@ export function PdfReportDocument({
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
             <tr style={{ background: NAVY, color: "#fff" }}>
-              <Th>Rank</Th><Th align="left">Country</Th><Th>Score</Th><Th>Risk</Th><Th>Growth</Th><Th>Competition</Th>
+              <Th>Rank</Th><Th align="left">Country</Th><Th>Score</Th><Th>Risk</Th><Th>위험 자료 · 업종</Th><Th>Growth</Th><Th>Competition</Th>
             </tr>
           </thead>
           <tbody>
@@ -167,6 +168,7 @@ export function PdfReportDocument({
                 <Td align="left"><b>{c.country}</b> <span style={{ color: MUTED }}>({flag(c.country)})</span></Td>
                 <Td><b style={{ color: ACCENT }}>{c.export_suitability_score}</b></Td>
                 <Td>{c.risk_index ?? riskLabel(c, report)}</Td>
+                <Td>{countrySource(report.provenance, c.country)}</Td>
                 <Td>{c.growth_potential}</Td>
                 <Td>{c.competition_intensity}</Td>
               </tr>
@@ -184,6 +186,11 @@ export function PdfReportDocument({
             <KV k="Matched Industry" v={rec.matched_industry ?? ksureSource?.industry_matched ?? "기본"} />
             <KV k="Dataset" v={ksureSource?.dataset_name ?? "한국무역보험공사_국가별 업종별 위험지수"} />
             <KV k="Fetched Time" v={ksureSource?.fetched_at ? ksureSource.fetched_at.replace("T", " ") : "—"} />
+            <KV k="입력 SHA-256" v={report.provenance?.input_sha256 ?? "미기록"} />
+            <KV k="K-SURE SHA-256" v={report.provenance?.ksure_dataset_sha256 ?? "사용 자료 없음"} />
+            <KV k="산식 / 예시 / 매핑 버전" v={[report.provenance?.score_engine_version,
+              report.provenance?.example_data_version, report.provenance?.risk_mapping_version]
+              .map((id) => id ?? "미기록").join(" / ")} />
             <KV k="Overall Risk" v={recRisk?.overall_risk ?? "—"} />
             {/* PDF 만 받은 사람도 실데이터와 예시 데이터의 범위를 알 수 있게 한다. */}
             <KV k="Market · Certification" v="예시(데모) 값 · KOTRA·EXIM 미연동" />
@@ -321,7 +328,7 @@ function KV({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return (
     <tr style={{ borderBottom: `1px solid ${BORDER}` }}>
       <td style={{ padding: "12px 14px", width: 200, fontSize: 12.5, fontWeight: 700, color: MUTED, background: LIGHT }}>{k}</td>
-      <td style={{ padding: "12px 14px", fontSize: 13.5, fontWeight: strong ? 900 : 600, color: strong ? ACCENT : TEXT }}>{v}</td>
+      <td style={{ padding: "12px 14px", wordBreak: "break-all", fontSize: 13.5, fontWeight: strong ? 900 : 600, color: strong ? ACCENT : TEXT }}>{v}</td>
     </tr>
   );
 }

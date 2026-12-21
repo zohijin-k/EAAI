@@ -1,0 +1,246 @@
+{
+  "report": {
+    "country_scores": [
+      {
+        "country": "Vietnam",
+        "score": 79,
+        "market_size": 82,
+        "growth_potential": 88,
+        "competition_intensity": 54,
+        "export_fit": 85,
+        "export_suitability_score": 79,
+        "priority": "Medium",
+        "score_reason": "시장규모 82, 성장성 88, 기업 적합도 85, K-SURE 식료품 제조업 위험등급 RI2(위험점수 85)를 반영해 최종 79점을 산출했습니다.",
+        "market_keywords": [
+          "ASEAN growth",
+          "K-food friendly",
+          "urban retail"
+        ],
+        "summary": "food 및 kimchi 수요가 빠르게 성장 중인 동남아 거점 시장. 식품 수출 기준 라벨링 및 통관 대응을 함께 검토해야 함 | 주요 인증: HACCP, Vietnamese Labeling Review",
+        "risk_index": "RI2",
+        "risk_score": 85,
+        "matched_industry": "식료품 제조업",
+        "data_source": "K-SURE",
+        "preferred": false
+      },
+      {
+        "country": "United Arab Emirates",
+        "score": 72,
+        "market_size": 73,
+        "growth_potential": 81,
+        "competition_intensity": 48,
+        "export_fit": 84,
+        "export_suitability_score": 72,
+        "priority": "Review",
+        "score_reason": "시장규모 73, 성장성 81, 기업 적합도 84, 데모 위험등급 RI3(위험점수 65)를 반영해 최종 72점을 산출했습니다.",
+        "market_keywords": [
+          "re-export hub",
+          "premium import",
+          "halal demand"
+        ],
+        "summary": "중동 재수출 허브로서 kimchi 테스트 마켓으로 유리한 시장. 식품 수출 기준 라벨링 및 통관 대응을 함께 검토해야 함 | 주요 인증: HACCP, Arabic Labeling Review",
+        "risk_index": "RI3",
+        "risk_score": 65,
+        "matched_industry": null,
+        "data_source": "mock",
+        "preferred": false
+      },
+      {
+        "country": "Japan",
+        "score": 72,
+        "market_size": 84,
+        "growth_potential": 72,
+        "competition_intensity": 66,
+        "export_fit": 72,
+        "export_suitability_score": 72,
+        "priority": "Review",
+        "score_reason": "시장규모 84, 성장성 72, 기업 적합도 72, 데모 위험등급 RI2(위험점수 85)를 반영해 최종 72점을 산출했습니다.",
+        "market_keywords": [
+          "quality-driven",
+          "fast logistics",
+          "labeling precision"
+        ],
+        "summary": "품질 중심의 food 수요가 안정적이며 한국 기업 진출 장벽이 상대적으로 낮은 시장. 식품 수출 기준 라벨링 및 통관 대응을 함께 검토해야 함 | 주요 인증: HACCP, Japanese Labeling Review",
+        "risk_index": "RI2",
+        "risk_score": 85,
+        "matched_industry": null,
+        "data_source": "mock",
+        "preferred": false
+      },
+      {
+        "country": "United States",
+        "score": 61,
+        "market_size": 96,
+        "growth_potential": 78,
+        "competition_intensity": 82,
+        "export_fit": 72,
+        "export_suitability_score": 61,
+        "priority": "Low",
+        "score_reason": "시장규모 96, 성장성 78, 기업 적합도 72, K-SURE 위험등급 RI5(업종 미일치 · 국가 대표 위험지수, 위험점수 20)를 반영해 최종 61점을 산출했습니다.",
+        "market_keywords": [
+          "large diaspora demand",
+          "premium retail",
+          "strict compliance"
+        ],
+        "summary": "kimchi의 시장 규모는 매우 크지만 경쟁과 규제가 높은 프리미엄 시장. 식품 수출 기준 라벨링 및 통관 대응을 함께 검토해야 함 | 주요 인증: HACCP, FDA Food Facility Registration",
+        "risk_index": "RI5",
+        "risk_score": 20,
+        "matched_industry": "업종 미일치 · 국가 대표 위험지수",
+        "data_source": "K-SURE",
+        "preferred": true
+      }
+    ],
+    "recommended_country": "Vietnam",
+    "risk_summary": [
+      {
+        "country": "United States",
+        "overall_risk": "High",
+        "exchange_risk": "Medium (stable)",
+        "payment_risk": "Medium",
+        "logistics_risk": "Medium",
+        "regulatory_risk": "Medium",
+        "summary": "United States 시장의 K-SURE 위험지수는 RI5이며, 업종 기준은 업종 미일치 · 국가 대표 위험지수입니다. 환율 기준 통화는 USD이며 변동성은 low입니다. K-SURE 위험지수 RI5가 반영되었습니다."
+      },
+      {
+        "country": "Vietnam",
+        "overall_risk": "Low",
+        "exchange_risk": "Medium (stable)",
+        "payment_risk": "Medium",
+        "logistics_risk": "Medium",
+        "regulatory_risk": "Medium",
+        "summary": "Vietnam 시장의 K-SURE 위험지수는 RI2이며, 업종 기준은 식료품 제조업입니다. 환율 기준 통화는 VND이며 변동성은 medium입니다. K-SURE 위험지수 RI2가 반영되었습니다."
+      },
+      {
+        "country": "United Arab Emirates",
+        "overall_risk": "Medium",
+        "exchange_risk": "Low (stable)",
+        "payment_risk": "Medium",
+        "logistics_risk": "Medium",
+        "regulatory_risk": "Medium",
+        "summary": "현지 파트너 의존도가 높아 계약 구조와 유통권 설정이 중요합니다. 환율 기준 통화는 AED이며 변동성은 low입니다."
+      },
+      {
+        "country": "Japan",
+        "overall_risk": "Low-Medium",
+        "exchange_risk": "Medium (mixed)",
+        "payment_risk": "Low",
+        "logistics_risk": "Low",
+        "regulatory_risk": "Medium",
+        "summary": "품질 및 납기 요구가 높아 사전 품질관리 체계가 중요합니다. 환율 기준 통화는 JPY이며 변동성은 medium입니다."
+      }
+    ],
+    "strategy": {
+      "market_entry": "Vietnam 시장에 현지 수입유통 파트너와 온라인 B2B 소싱 채널을 동시에 활용해 kimchi 초기 반응을 검증합니다.",
+      "positioning": "kimchi 제품을 한국산 품질 신뢰, 위생 관리, 안정적 공급 역량 중심으로 포지셔닝하고 초기에는 바이어가 이해하기 쉬운 단일 핵심 메시지로 제안합니다.",
+      "channel_strategy": "1차로 수입사, 한인 유통망, 전문 바이어를 대상으로 샘플 제안을 진행하고, 2차로 현지 오프라인 유통 및 온라인 마켓플레이스 확장을 추진합니다.",
+      "pricing_strategy": "초기에는 테스트 물량 중심의 진입 가격을 제시하되, 인증 완료와 재주문 가능성이 확인되면 물류비와 프로모션 비용을 반영한 정상 마진 체계로 전환합니다."
+    },
+    "executive_summary": "small 기업은 준비도 43점이며, Vietnam이(가) 최종 수출 적합도 79점으로 가장 유망합니다. 초기에는 HACCP, Vietnamese Labeling Review 준비와 Vietnam 시장의 K-SURE 위험지수는 RI2이며, 업종 기준은 식료품 제조업입니다. 환율 기준 통화는 VND이며 변동성은 medium입니다. K-SURE 위험지수 RI2가 반영되었습니다. 대응을 우선하고, 현재 위험 근거의 데이터 상태는 cached입니다.",
+    "roadmap": [
+      {
+        "phase": "Phase 1",
+        "action": "수출 준비도 점검",
+        "expected_output": "기업 준비도 점수, 핵심 강점/약점, 우선 보완 항목 정리"
+      },
+      {
+        "phase": "Phase 2",
+        "action": "인증/라벨링 준비",
+        "expected_output": "HACCP, Vietnamese Labeling Review, Ingredient Specification, Shelf-life Verification"
+      },
+      {
+        "phase": "Phase 3",
+        "action": "후보 바이어 발굴",
+        "expected_output": "Vietnam 핵심 바이어 세그먼트와 우선 접촉 대상 리스트"
+      },
+      {
+        "phase": "Phase 4",
+        "action": "샘플 발송 및 테스트 마케팅",
+        "expected_output": "샘플 피드백, 초기 수요 반응, 개선 포인트 확보"
+      },
+      {
+        "phase": "Phase 5",
+        "action": "초도 계약 및 리스크 관리",
+        "expected_output": "첫 계약 체결, 결제조건 확정, 물류 및 인증 리스크 대응 체계 수립"
+      }
+    ],
+    "provenance": {
+      "generated_at": "2026-12-21T18:26:54+09:00",
+      "input_sha256": "dada2fb88ba46e76de618530b3116d48dc40d7ec973ec9e70008d760e3ce8130",
+      "score_engine_version": "2",
+      "example_data_version": "2026-12-21.1",
+      "risk_mapping_version": "2026-12-21.1",
+      "score_weights": {
+        "market_size": 0.2,
+        "growth_potential": 0.2,
+        "export_fit": 0.25,
+        "competition_score": 0.1,
+        "risk_score": 0.2,
+        "company_readiness": 0.05
+      },
+      "public_data_mode": "real",
+      "ai_mode": "mock",
+      "ksure_dataset_sha256": "306766117be1cc14074ec9a2381703be4c848222ef30b0ba53b00829ac43c6d6",
+      "country_risk_sources": [
+        {
+          "country": "United States",
+          "risk_data_status": "cached",
+          "risk_index": "RI5",
+          "fetched_at": "2027-01-15T16:45:00+09:00",
+          "fallback_reason": null,
+          "industry_match_type": "representative"
+        },
+        {
+          "country": "Vietnam",
+          "risk_data_status": "cached",
+          "risk_index": "RI2",
+          "fetched_at": "2027-01-15T16:45:00+09:00",
+          "fallback_reason": null,
+          "industry_match_type": "exact_name"
+        },
+        {
+          "country": "United Arab Emirates",
+          "risk_data_status": "mock",
+          "risk_index": null,
+          "fetched_at": null,
+          "fallback_reason": "country_not_in_dataset",
+          "industry_match_type": null
+        },
+        {
+          "country": "Japan",
+          "risk_data_status": "mock",
+          "risk_index": null,
+          "fetched_at": null,
+          "fallback_reason": "country_not_in_dataset",
+          "industry_match_type": null
+        }
+      ],
+      "example_data_fields": [
+        "country_scores[].market_size",
+        "country_scores[].growth_potential",
+        "country_scores[].competition_intensity",
+        "country_scores[].export_fit",
+        "country_scores[].market_keywords",
+        "required_certifications",
+        "risk_summary[].exchange_risk",
+        "risk_summary[].payment_risk",
+        "risk_summary[].logistics_risk",
+        "risk_summary[].regulatory_risk"
+      ],
+      "deterministic_fields": [
+        "recommended_country",
+        "country_scores",
+        "required_certifications"
+      ],
+      "ai_generated_fields": [],
+      "ai_fields_replaced_by_grounding": []
+    }
+  },
+  "form": {
+    "region": "Jeonbuk",
+    "industry": "food",
+    "product": "kimchi",
+    "company_size": "small",
+    "export_experience": "none",
+    "target_country": "United States"
+  }
+}

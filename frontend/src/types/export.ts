@@ -80,6 +80,8 @@ export interface Provenance {
   generated_at: string;
   input_sha256: string;
   score_engine_version: string;
+  example_data_version?: string;
+  risk_mapping_version?: string;
   score_weights: Record<string, number>;
   public_data_mode: string;
   ai_mode: string;
@@ -87,6 +89,7 @@ export interface Provenance {
   country_risk_sources: {
     country: string;
     risk_data_status: string;
+    industry_match_type?: string | null;
     risk_index: string | null;
     fetched_at: string | null;
     fallback_reason: string | null;

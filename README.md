@@ -81,3 +81,11 @@ cd frontend && npm ci && npm run dev
 - [프로젝트 상세, 수상 당시 화면 및 기여 범위](docs/PROJECT_DETAILS.md)
 - [아키텍처](docs/architecture.md) · [데이터 출처 및 수상 자료 대조](docs/data_sources.md)
 - [검증 및 벤치마크](docs/verification.md) · [설계 결정](docs/decisions.md)
+
+## 같은 조건으로 추천 결과 대조하기
+
+후보 국가를 비교할 때 첫 조회에서 받은 K-SURE 행과 시각, 상태, 지문을 요청 안에서 함께 사용합니다. 도중에 새 자료가 도착해도 다음 분석부터 반영합니다. 외부 조회가 성공해도 1~5의 정수 등급으로 확인되지 않으면 예시 값으로 채점하고 `invalid_risk_index`를 남깁니다. 점수표의 예시 등급은 공공데이터에서 관측한 값으로 기록하지 않습니다.
+
+[회귀 검사](tests/test_data_provenance.py)는 합성 RI2 자료를 읽은 직후 RI5로 갱신하는 상황을 재현합니다. 첫 요청은 고정 RI2와 추천국 및 점수가 같아야 하고 두 번째 요청은 RI5만 사용해야 합니다. 점수를 비교할 때는 입력 지문, 산식 버전, 예시 데이터 버전, 업종·국가 매핑 버전, 위험 자료 지문과 국가별 대체 사유를 함께 확인합니다. 예시 값이나 매핑을 바꿀 때는 [버전](services/provenance.py)도 갱신합니다.
+
+[가상 식품 기업의 예제](frontend/tests/mixed.json)는 베트남의 업종 일치, 미국의 국가 대표값, 나머지 두 나라의 예시 값을 섞은 합성 자료입니다. 미국은 상위 3개 밖의 선택 국가입니다. `cd frontend && node tests/report.mjs`로 같은 응답에서 화면 순위표와 PDF용 문서를 렌더링해 출처와 지문을 확인합니다.

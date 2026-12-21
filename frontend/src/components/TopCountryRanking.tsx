@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import type { CountryScore } from "../types/export";
+import { countrySource } from "../utils/sourceLabels";
+import type { CountryScore, Provenance } from "../types/export";
 import { CircleProgress } from "./CircleProgress";
 import { ScoreProgressBar } from "./ScoreProgressBar";
 
@@ -46,7 +47,7 @@ const RANK_CFG = [
   },
 ];
 
-export function TopCountryRanking({ countries }: { countries: CountryScore[] }) {
+export function TopCountryRanking({ countries, provenance }: { countries: CountryScore[]; provenance?: Provenance | null }) {
   // 서버가 점수순으로 정렬해 보낸다. 4번째는 상위 3개에 들지 못한 '내가 고른 국가'뿐이다.
   const top = countries.slice(0, RANK_CFG.length);
 
@@ -78,6 +79,7 @@ export function TopCountryRanking({ countries }: { countries: CountryScore[] }) 
                   <p className="text-base font-extrabold text-navy-950">
                     {getFlag(country.country)} {country.country}
                   </p>
+                  <p className="text-xs text-slate-600">{countrySource(provenance, country.country)}</p>
                 </div>
               </div>
               <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${cfg.badge}`}>

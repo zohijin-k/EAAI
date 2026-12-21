@@ -154,3 +154,39 @@ def test_kotra_exim_are_described_as_not_connected(monkeypatch):
     assert len(kotra_exim_trace) == 2
     for line in kotra_exim_trace:
         assert "not connected" in line and "prepared" not in line
+
+
+def _snapshot(grade):
+    rows = [dict(ctryNm=name, biztypNm="식료품 제조업", biztypCd="10", riskIdx=grade)
+            for name in ka.COUNTRY_NAME_MAP.values()]
+    meta = ka._build_meta(123456, "live", 123455, False, None)
+    return rows, dict(meta, dataset_sha256=ka.dataset_fingerprint(rows))
+
+
+def test_refresh_is_visible_only_on_the_next_analysis(monkeypatch):
+    monkeypatch.setenv("PUBLIC_DATA_MODE", "real")
+    before, after = _snapshot("RI2"), _snapshot("RI5")
+    monkeypatch.setattr(ka, "get_dataset", lambda: before)
+    baseline = _analyze()
+    snapshots = iter([before, after])
+    monkeypatch.setattr(ka, "get_dataset", lambda: next(snapshots))
+    first, second = _analyze(), _analyze()
+    assert first["recommended_country"] == baseline["recommended_country"]
+    assert first["country_scores"] == baseline["country_scores"]
+    for body, snapshot, grade in [(first, before, "RI2"), (second, after, "RI5")]:
+        prov = body["provenance"]
+        assert prov["ksure_dataset_sha256"] == snapshot[1]["dataset_sha256"]
+        assert {s["risk_index"] for s in prov["country_risk_sources"]} == {grade}
+        assert {s["risk_index"] for s in body["country_scores"]} == {grade}
+
+
+@pytest.mark.parametrize("grade", ["RI9", "RI2.9", 2.9, "2RI", "RIRI2", None, "Infinity"])
+def test_invalid_grade_does_not_claim_live_provenance(monkeypatch, grade):
+    monkeypatch.setenv("PUBLIC_DATA_MODE", "real")
+    monkeypatch.setattr(ka, "get_dataset", lambda: _snapshot(grade))
+    body = _analyze()
+    for source in body["provenance"]["country_risk_sources"]:
+        assert source["risk_data_status"] == "mock"
+        assert source["risk_index"] is None
+        assert source["fallback_reason"] == "invalid_risk_index"
+    assert all(c["data_source"] == "mock" for c in body["country_scores"])

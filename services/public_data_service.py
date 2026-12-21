@@ -9,6 +9,7 @@ from schemas import (
     NormalizedRegulationData,
     NormalizedRiskData,
 )
+from services.score_engine import parse_risk_index
 from services.input_terms import BEAUTY_KO, FOOD_KO, MACHINE_KO
 from services.adapters.exim_adapter import fetch_exchange_rate
 from services.adapters.kotra_adapter import (
@@ -19,6 +20,7 @@ from services.adapters.kotra_adapter import (
     fetch_product_db,
 )
 from services.adapters.ksure_adapter import (
+    DatasetReader,
     fetch_buyer_risk,
     fetch_country_risk,
     fetch_credit_rating,
@@ -78,10 +80,11 @@ def get_regulation_data(product: str, industry: str, country: str) -> Dict[str, 
 
 
 def get_country_risk_data(
-    country: str, industry: str = "", product: str = ""
+    country: str, industry: str = "", product: str = "", *,
+    dataset_reader: Optional[DatasetReader] = None,
 ) -> Dict[str, Any]:
     if get_public_data_mode() == "real":
-        risk_data = fetch_country_risk(country, industry=industry, product=product)
+        risk_data = fetch_country_risk(country, industry=industry, product=product, dataset_reader=dataset_reader)
         credit_data = fetch_credit_rating(country)
         buyer_data = fetch_buyer_risk(country)
         if risk_data or credit_data or buyer_data:
@@ -94,7 +97,8 @@ def get_country_risk_data(
             if normalized_risk.get("ksure_api_connected"):
                 return normalized_risk
 
-        fallback_reason = (risk_data or {}).get("fallback_reason") or "ksure_no_data"
+        fallback_reason = ("invalid_risk_index" if risk_data and risk_data.get("connected")
+                           else (risk_data or {}).get("fallback_reason") or "ksure_no_data")
     else:
         fallback_reason = "public_data_mode_mock"
 
@@ -514,7 +518,7 @@ def _normalize_risk_data_from_real_sources(
     credit_data: Dict[str, Any],
     buyer_data: Dict[str, Any],
 ) -> Dict[str, Any]:
-    if risk_data.get("connected") and risk_data.get("riskIdx") is not None:
+    if risk_data.get("connected") and parse_risk_index(risk_data.get("riskIdx")) is not None:
         summary = (
             "%s 시장의 K-SURE 위험지수는 %s이며, 업종 기준은 %s입니다."
             % (
@@ -584,7 +588,6 @@ def _map_risk_index_to_level(risk_index: Any) -> str:
     # 공공데이터포털 명세상 riskIdx 는 정수(1~5)지만, "RI2" 같은 문자열도 점수 산식
     # (score_engine.parse_risk_index)과 같은 규칙으로 읽어 위험 수준 표시와 점수가 어긋나지 않게 한다.
     # 이전에는 float("RI2") 가 실패해 위험등급과 무관하게 항상 "Medium" 이 됐다.
-    from services.score_engine import parse_risk_index
 
     value = parse_risk_index(risk_index)
     if value is None:
