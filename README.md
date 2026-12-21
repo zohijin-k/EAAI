@@ -93,6 +93,10 @@ flowchart TD
 
 > 이 점수는 후보국을 검토하기 위한 자체 기준입니다. 수출 실적을 예측하는 모형으로 검증하지 않았습니다. 인증 요건과 환율 등 세부 위험 정보는 예시이므로 실제 거래 전에 확인해야 합니다.
 
+## 위험지수 코드 위치
+
+[K-SURE 어댑터](services/adapters/ksure_adapter.py)가 페이지 조회, 재시도, 캐시 갱신을 담당합니다. [국가·업종 매칭](services/adapters/ksure/matching.py)은 전달받은 행만 사용하므로 API 키 없이 검증할 수 있습니다. 업종명, 코드, 부분 일치 순서로 대조하고 업종이 맞지 않으면 국가 대표값으로 구분합니다. [점수 계산](services/score_engine.py)은 이 결과를 다른 지표와 결합합니다.
+
 ## 로컬 실행
 
 Python 3.11과 Node.js 24, npm을 사용합니다. 아래 명령은 macOS·Linux 기준이며 API 키 없이 예시 데이터로 실행할 수 있습니다.
