@@ -49,7 +49,7 @@ def debug_logging(caplog):
     root.setLevel(old)
 
 
-@pytest.mark.parametrize("name", ["KCS_API_KEY", "COMTRADE_API_KEY", "TARIFF_API_KEY"])
+@pytest.mark.parametrize("name", ["KCS_API_KEY", "COMTRADE_API_KEY", "TARIFF_API_KEY", "KOTRA_PRODUCT_DB_API_KEY"])
 def test_planned_data_keys_are_redacted(monkeypatch, name):
     monkeypatch.setenv(name, "SYNTHETIC+TRADE/KEY==")
     assert log_safety.redact("key=SYNTHETIC+TRADE/KEY==") == "key=***"

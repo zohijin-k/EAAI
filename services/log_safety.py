@@ -19,7 +19,7 @@ from typing import Any, List, Tuple
 from urllib.parse import quote
 
 SECRET_ENV_VARS = (
-    "OPENAI_API_KEY", "KSURE_API_KEY", "KOTRA_API_KEY", "EXIM_API_KEY",
+    "OPENAI_API_KEY", "KSURE_API_KEY", "KOTRA_API_KEY", "KOTRA_PRODUCT_DB_API_KEY", "EXIM_API_KEY",
     "KCS_API_KEY", "COMTRADE_API_KEY", "TARIFF_API_KEY",
 )
 NOISY_LOGGERS = ("urllib3", "openai", "httpx", "httpcore")
