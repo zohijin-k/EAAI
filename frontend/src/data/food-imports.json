@@ -1,0 +1,13 @@
+{
+  "indicator": "TM.VAL.FOOD.ZS.UN",
+  "year": 2023,
+  "updated": "2026-12-16",
+  "source": "https://data.worldbank.org/indicator/TM.VAL.FOOD.ZS.UN",
+  "percent": {
+    "United States": 6.78268948296484,
+    "Vietnam": 8.79902680198845,
+    "Japan": 9.26256921775534,
+    "United Arab Emirates": 4.98896751809272,
+    "Germany": 8.38520561363108
+  }
+}

@@ -1,3 +1,4 @@
+import { FoodImports } from "../components/FoodImports";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useMemo, useState } from "react";
 import type { AnalyzeExportRequest, AnalyzeExportResponse } from "../types/export";
@@ -192,6 +193,7 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
           description="Gold · Silver · Bronze 리더보드 — 전체 지표 비교"
         />
         <TopCountryRanking countries={report.country_scores} provenance={report.provenance} />
+        <FoodImports countries={report.country_scores} form={submittedForm} />
       </motion.section>
 
       {/* ═══ 6. Country Risk Grid (기존 Risk 유지) ═══ */}
