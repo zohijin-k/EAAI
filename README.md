@@ -12,20 +12,17 @@
 
 ## 실행 화면
 
-### 추천 국가와 점수 근거
-
-[웹 데모](https://eaai-one.vercel.app/)에서 기본 예시인 **김치**로 **수출 시장 분석하기**를 누르면 추천 국가와 순위가 표시됩니다. **분석 요약 → 점수 차이**에서 1위와 2위의 격차를 항목별로 확인할 수 있습니다.
-
-[![김치 수출 예시에서 아랍에미리트가 76점, 일본과 미국이 각각 69점으로 표시된 분석 요약](docs/screenshots/trade-result.jpg)](docs/screenshots/trade-result.jpg)
-
-<details>
-<summary>수출 조건 입력 화면과 품목 코드 설정 보기</summary>
+### 수출 품목과 기업 조건 입력
 
 [![전북 소재 식품 소기업의 김치 수출 조건과 자동 추천 HSK 코드](docs/screenshots/trade-home.jpg)](docs/screenshots/trade-home.jpg)
 
 **예시 불러오기**에서 김치·라면·립스틱을 선택할 수 있습니다. 직접 입력한 HS 6자리 또는 HSK 10자리 코드가 자동 추천보다 우선합니다. 예시 코드는 품목군 비교에 사용하며 실제 신고 전에는 품목 분류를 별도로 확인해야 합니다.
 
-</details>
+### 추천 국가와 점수 근거
+
+[웹 데모](https://eaai-one.vercel.app/)에서 기본 예시인 **김치**로 **수출 시장 분석하기**를 누르면 추천 국가와 순위가 표시됩니다. **분석 요약 → 점수 차이**에서 1위와 2위의 격차를 항목별로 확인할 수 있습니다.
+
+[![김치 수출 예시에서 아랍에미리트가 76점, 일본과 미국이 각각 69점으로 표시된 분석 요약](docs/screenshots/trade-result.jpg)](docs/screenshots/trade-result.jpg)
 
 ### 품목을 바꾸면 달라지는 점수
 
