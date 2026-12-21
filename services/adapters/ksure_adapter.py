@@ -5,7 +5,7 @@ import logging
 import threading
 from collections import Counter
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Callable, Any, Dict, List, Optional, Tuple
 
 import requests
 
@@ -87,6 +87,9 @@ _state: Dict[str, Any] = {
 
 # single-flight: 캐시 만료/콜드 시 외부 조회를 한 번만 수행하도록 보호
 _refresh_lock = threading.Lock()
+# Separate from network I/O. Snapshot readers never wait for the upstream scan.
+_snapshot_lock = threading.RLock()
+DatasetReader = Callable[[], Tuple[List[Dict[str, Any]], Dict[str, Any]]]
 
 # 한 번의 스캔(=refresh) 동안의 문맥. 스캔은 항상 _refresh_lock 을 쥔 한 스레드에서만
 # 돌기 때문에 thread-local 로 충분하다. _fetch_ksure_page 의 시그니처(api_key, page_number)를
@@ -202,13 +205,14 @@ def _build_meta(now: float, status: str, fetched_at_ts: Optional[float], is_stal
 
 
 def _serve_recent_or_empty(now: float, fallback_reason: str) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    if _success_valid(now):
-        logger.info("K-SURE recent-success cache used (stale)")
-        items = _successful_dataset_cache["items"]
-        meta = _build_meta(now, "cached", _successful_dataset_cache["fetched_at"], True, "stale_cache")
-        meta["dataset_sha256"] = dataset_fingerprint(items)
-        return items, meta
-    return [], _build_meta(now, "mock", None, False, fallback_reason)
+    with _snapshot_lock:
+        if _success_valid(now):
+            logger.info("K-SURE recent-success cache used (stale)")
+            items = _successful_dataset_cache["items"]
+            meta = _build_meta(now, "cached", _successful_dataset_cache["fetched_at"], True, "stale_cache")
+            meta["dataset_sha256"] = dataset_fingerprint(items)
+            return items, meta
+        return [], _build_meta(now, "mock", None, False, fallback_reason)
 
 
 # id() 만 비교하면 해제된 리스트의 id 가 재사용될 때 엉뚱한 지문을 돌려준다(테스트로 확인).
@@ -224,13 +228,14 @@ def dataset_fingerprint(items: Optional[List[Dict[str, Any]]]) -> Optional[str]:
     """
     if not items:
         return None
-    if _fingerprint_memo["obj"] is items and _fingerprint_memo["sha256"]:
-        return _fingerprint_memo["sha256"]
-    import hashlib
-    canonical = json.dumps(items, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-    _fingerprint_memo["obj"], _fingerprint_memo["sha256"] = items, digest
-    return digest
+    with _snapshot_lock:
+        if _fingerprint_memo["obj"] is items and _fingerprint_memo["sha256"]:
+            return _fingerprint_memo["sha256"]
+        import hashlib
+        canonical = json.dumps(items, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        _fingerprint_memo["obj"], _fingerprint_memo["sha256"] = items, digest
+        return digest
 
 
 # ── 외부 조회 (bounded timeout + retry) ─────────────────────────
@@ -405,14 +410,15 @@ def _do_live_fetch_core(now: float, budget: Optional[int] = None) -> bool:
     }
     if scan["complete"] and items and _dataset_has_required(items):
         ts = time.time()
-        for cache in (_dataset_cache, _successful_dataset_cache):
-            cache["items"] = items
-            cache["fetched_at"] = ts
-            cache["total_count"] = scan["total_count"]
-        _state["last_refresh_success_at"] = _iso(ts)
-        _state["last_refresh_error"] = None
-        _state["last_failure_kind"] = None
-        _state["cooldown_until"] = 0.0
+        with _snapshot_lock:
+            for cache in (_dataset_cache, _successful_dataset_cache):
+                cache["items"] = items
+                cache["fetched_at"] = ts
+                cache["total_count"] = scan["total_count"]
+            _state["last_refresh_success_at"] = _iso(ts)
+            _state["last_refresh_error"] = None
+            _state["last_failure_kind"] = None
+            _state["cooldown_until"] = 0.0
         _persist_cache(items, ts, scan["total_count"])
         logger.info("K-SURE refresh success (%s/%s rows in %s requests)",
                     len(items), scan["total_count"], scan["requests"])
@@ -489,9 +495,10 @@ def _trigger_background_refresh() -> bool:
 
 
 def _fresh_result(now: float) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    meta = _build_meta(now, "live", _dataset_cache["fetched_at"], False, None)
-    meta["dataset_sha256"] = dataset_fingerprint(_dataset_cache["items"])
-    return _dataset_cache["items"], meta
+    with _snapshot_lock:
+        meta = _build_meta(now, "live", _dataset_cache["fetched_at"], False, None)
+        meta["dataset_sha256"] = dataset_fingerprint(_dataset_cache["items"])
+        return _dataset_cache["items"], meta
 
 
 def get_dataset() -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
@@ -635,6 +642,7 @@ def fetch_country_risk(
     industry: str = "",
     product: str = "",
     max_pages: int = 10,
+    *, dataset_reader: Optional[DatasetReader] = None,
 ) -> Dict[str, Any]:
     # 실데이터를 쓰지 못한 경우에도 '왜' 못 썼는지(fallback_reason)를 돌려줘
     # 응답에서 예시 데이터로 대체된 이유를 국가별로 구분할 수 있게 한다.
@@ -642,7 +650,7 @@ def fetch_country_risk(
     if not korean_country_name:
         return {"connected": False, "fallback_reason": "country_not_mapped"}
 
-    all_items, meta = get_dataset()
+    all_items, meta = (dataset_reader or get_dataset)()
     if not all_items:
         return {"connected": False, "fallback_reason": meta.get("fallback_reason") or "no_data"}
 
@@ -801,9 +809,10 @@ def load_persisted_cache() -> bool:
             # 완전 조회였다는 기록이 없는 파일(이전 형식·부분 데이터)은 쓰지 않는다.
             return False
         # 로드 데이터는 LIVE가 아니라 stale(재사용 가능) 캐시로만 취급
-        _successful_dataset_cache["items"] = items
-        _successful_dataset_cache["fetched_at"] = ts
-        _successful_dataset_cache["total_count"] = total
+        with _snapshot_lock:
+            _successful_dataset_cache["items"] = items
+            _successful_dataset_cache["fetched_at"] = ts
+            _successful_dataset_cache["total_count"] = total
         logger.info("K-SURE persisted cache loaded (%s items, stale)", len(items))
         return True
     except Exception as exc:  # noqa: BLE001 - 손상 파일이 기동을 막지 않도록

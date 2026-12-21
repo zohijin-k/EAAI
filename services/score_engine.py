@@ -61,16 +61,10 @@ def weighted_score(components: Dict[str, int]) -> int:
 
 def parse_risk_index(raw_value: object) -> Optional[int]:
     """'RI2', '2', 2 등 다양한 형태의 riskIdx를 1~5 정수로 변환한다."""
-    if raw_value is None:
-        return None
-    text = str(raw_value).strip().upper().replace("RI", "")
-    try:
-        value = int(float(text))
-    except (TypeError, ValueError):
-        return None
-    if value < 1 or value > 5:
-        return None
-    return value
+    text = str(raw_value).strip().upper()
+    if text.startswith("RI"):
+        text = text[2:]
+    return int(text) if text in {"1", "2", "3", "4", "5"} else None
 
 
 def resolve_risk_score(risk: Dict[str, object]) -> Tuple[int, str, bool]:

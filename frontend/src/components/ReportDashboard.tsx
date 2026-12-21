@@ -191,7 +191,7 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
           title="추천 국가 TOP 3"
           description="Gold · Silver · Bronze 리더보드 — 전체 지표 비교"
         />
-        <TopCountryRanking countries={report.country_scores} />
+        <TopCountryRanking countries={report.country_scores} provenance={report.provenance} />
       </motion.section>
 
       {/* ═══ 6. Country Risk Grid (기존 Risk 유지) ═══ */}
@@ -317,6 +317,8 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
 // 백엔드 data_sources[].fallback_reason -> 사용자 안내 문구
 function mockReasonText(reason?: string | null): string {
   switch (reason) {
+    case "invalid_risk_index":
+      return "K-SURE 위험등급이 1~5 정수 형식으로 확인되지 않아";
     case "country_not_mapped":
     case "country_not_in_dataset":
       return "K-SURE 데이터셋에 이 국가가 없어";

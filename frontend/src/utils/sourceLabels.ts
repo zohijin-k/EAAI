@@ -18,3 +18,19 @@ export function ksureDataLabel(status?: string | null): string {
   if (status === "warming") return "K-SURE 준비 중";
   return "K-SURE 예시 데이터";
 }
+
+const matchLabels: Record<string, string> = {
+  exact_name: "업종명 일치",
+  code: "업종 코드 일치",
+  partial: "업종 부분 일치",
+  representative: "업종 미일치 · 국가 대표값",
+};
+
+export function countrySource(provenance: Provenance | null | undefined, country: string): string {
+  const source = provenance?.country_risk_sources?.find((row) => row.country === country);
+  if (!source) return "출처 미기록";
+  if (source.fallback_reason === "invalid_risk_index") return "예시 데이터 · 등급 오류";
+  const status = source.risk_data_status;
+  if (status !== "live" && status !== "cached") return ksureDataLabel(status);
+  return ksureDataLabel(status) + " · " + (matchLabels[source.industry_match_type ?? ""] ?? "업종 미확인");
+}

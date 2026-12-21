@@ -1,5 +1,7 @@
+from functools import lru_cache
 from typing import Dict, List
 
+from services.adapters import ksure_adapter
 from schemas import AnalyzeExportRequest
 from services.public_data_service import get_country_risk_data, get_exchange_data
 
@@ -7,12 +9,15 @@ from services.public_data_service import get_country_risk_data, get_exchange_dat
 def analyze_risks(
     candidate_countries: List[Dict[str, object]], payload: AnalyzeExportRequest
 ) -> List[Dict[str, str]]:
+    # Local lazy snapshot. Mock mode and unmapped countries require no fetch.
+    dataset = lru_cache(maxsize=1)(ksure_adapter.get_dataset)
     results = []
     for candidate in candidate_countries:
         risk = get_country_risk_data(
             candidate["country"],
             industry=payload.industry,
             product=payload.product,
+            dataset_reader=dataset,
         )
         exchange = get_exchange_data(candidate["country"])
         summary = "%s 환율 기준 통화는 %s이며 변동성은 %s입니다." % (

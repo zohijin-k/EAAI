@@ -76,6 +76,8 @@ def build_provenance(
         "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         "input_sha256": canonical_sha256(request_payload),
         "score_engine_version": SCORE_ENGINE_VERSION,
+        "example_data_version": "2026-12-21.1",
+        "risk_mapping_version": "2026-12-21.1",
         "score_weights": dict(WEIGHTS),
         "public_data_mode": public_data_mode,
         "ai_mode": ai_mode,
