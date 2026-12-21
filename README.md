@@ -10,22 +10,6 @@
 
 ## 실행 화면
 
-기업 정보를 입력하면 추천 시장을 제시하고 1위와 2위의 점수 차이를 항목별로 보여 줍니다. 후보국을 선택하면 평가 항목과 위험등급 출처를 확인할 수 있습니다. 진출 전략과 분석 근거는 별도 탭에서 볼 수 있습니다.
-
-![EAAI 기업 정보 입력과 주요국 수입 동향](docs/screenshots/workspace-desktop.jpg)
-
-<p align="center">
-  <img src="docs/screenshots/report-desktop.jpg" width="74%" alt="추천국과 2위의 점수 차이, 진출 전략 요약">
-  <img src="docs/screenshots/report-mobile.jpg" width="19%" alt="모바일 분석 요약">
-</p>
-
-[모바일 입력 화면](docs/screenshots/workspace-mobile.jpg) · [국가 비교 화면](docs/screenshots/compare-desktop.jpg)
-
-위 화면은 로컬에서 김치 수출 예시로 실행했습니다. 위험등급은 예시이며 전략은 템플릿으로 작성했습니다. 지도 아래의 세계은행 수입 통계는 추천 점수에 반영하지 않습니다.
-
-<details>
-<summary>이전 화면과 K-SURE 실제 연동 기록</summary>
-
 <p align="center">
   <img src="docs/screenshots/analysis-result-ksure-real-desktop.png" width="70%" alt="K-SURE 실데이터 및 AI mock 템플릿 데스크톱 분석 결과">
   <img src="docs/screenshots/analysis-result-ksure-real-mobile.png" width="22%" alt="동일 분석의 모바일 화면">
@@ -33,7 +17,8 @@
 
 *실제 K-SURE 위험지수 + AI MOCK(결정적 템플릿, LLM 미호출). 채점에 쓰는 시장·규제 데이터는 예시입니다.*
 
-**UAE 섬유 업종 미일치 표시와 예시 데이터 모드 화면**
+<details>
+<summary>UAE 섬유 업종 미일치 표시와 예시 데이터 모드 화면</summary>
 
 ![UAE 섬유 — 업종 미일치 시 국가 대표 위험지수 표시](docs/screenshots/analysis-result-ksure-real-textile-desktop.png)
 
@@ -123,7 +108,7 @@ cd frontend && npm ci && npm run dev
 
 ### 식품 수출 사례에서 확인할 수 있는 추가 지표
 
-식품 업종이나 김치 등 식품 품목을 입력하면 국가 비교 탭과 PDF 순위표 아래에 각국의 **상품 수입액 중 식품 비중**을 표시합니다. [세계은행 WDI 원자료](https://data.worldbank.org/indicator/TM.VAL.FOOD.ZS.UN)에서 베트남, 미국, 일본, 독일, 아랍에미리트 5개국의 수치가 모두 있는 2023년을 선택했습니다. 2024년 자료에서는 베트남과 아랍에미리트 값이 비어 있었습니다. 개별 상품의 수요를 나타내지 않으므로 점수와 LLM 입력에서 제외했습니다.
+식품 업종이나 김치 등 식품 품목을 입력하면 화면과 PDF 순위표 아래에 각국의 **상품 수입액 중 식품 비중**을 표시합니다. [세계은행 WDI 원자료](https://data.worldbank.org/indicator/TM.VAL.FOOD.ZS.UN)에서 베트남, 미국, 일본, 독일, 아랍에미리트 5개국의 수치가 모두 있는 2023년을 선택했습니다. 2024년 자료에서는 베트남과 아랍에미리트 값이 비어 있었습니다. 개별 상품의 수요를 나타내지 않으므로 점수와 LLM 입력에서 제외했습니다.
 
 [표시 데이터](frontend/src/data/food-imports.json)는 World Bank WDI, UN Comtrade, WITS 자료의 5개국 발췌본입니다. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)에 따라 출처를 표시하고, 화면에서는 소수 둘째 자리까지 반올림합니다. 저장소 루트에서 `python scripts/refresh_food_imports.py`로 다시 가져올 수 있습니다. 누락·중복·범위 오류가 있으면 기존 파일을 유지합니다. 갱신 후에는 변경된 수치와 기준 연도를 검토합니다.
 

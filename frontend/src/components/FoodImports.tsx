@@ -1,5 +1,4 @@
 import type { AnalyzeExportRequest, CountryScore } from "../types/export";
-import { labelOf } from "../utils/countries";
 import data from "../data/food-imports.json";
 
 const values: Record<string, number> = data.percent;
@@ -19,7 +18,7 @@ export function FoodImports({ form, countries, print = false }: {
       <p className="my-2 text-sm">
         {countries.map(({ country }) => {
           const value = values[country];
-          return (print ? country : labelOf(country)) + " " + (Number.isFinite(value) ? value.toFixed(2) + "%" : "자료 없음");
+          return country + " " + (Number.isFinite(value) ? value.toFixed(2) + "%" : "자료 없음");
         }).join(" · ")}
       </p>
       <p className="text-xs leading-relaxed">

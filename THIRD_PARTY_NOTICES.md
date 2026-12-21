@@ -45,7 +45,7 @@ KOTRA·한국수출입은행 데이터는 사용하지 않는다(어댑터가 �
 - 글꼴: CSS 에 `"Inter", "Pretendard", system-ui …` 이름만 지정하고 글꼴 파일을 포함하거나 내려받지 않는다.
   사용자의 컴퓨터에 설치된 글꼴이 쓰인다.
 - 아이콘: 이모지 문자(국기 등)를 쓰며 이미지 파일은 없다. 표시 모양은 사용자 운영체제의 이모지 글꼴을 따른다.
-- 지도는 [Natural Earth 1:110m Land](https://www.naturalearthdata.com/downloads/110m-physical-vectors/110m-land/) 공개 도메인 자료를 태평양 중심으로 투영해 점으로 그렸다(`frontend/public/land.svg`). 로고, 선 아이콘, 국가 간 연결선은 직접 그린 SVG다.
+- 지도 모양: `frontend/src/components/Header.tsx`, `WorldMap.tsx` 의 SVG 경로는 코드에 직접 그린 단순한 도형이다.
 - `artifacts/*.png`: 이 앱의 화면 캡처(2026-07, 제출 커밋 `c332604`).
 - `docs/awards/제품서비스개발_우수상_EAAI.pdf`: 수상 포스터. 주최·주관 기관 로고와 명칭이 들어 있다. 로고의 권리는 각 기관에
   있으며, 이 파일은 수상 사실의 증빙으로만 둔다.
