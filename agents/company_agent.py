@@ -1,7 +1,7 @@
 from typing import Dict, List
 
 from schemas import AnalyzeExportRequest
-from services.input_terms import FOOD_KO
+from services.input_terms import is_food_related
 
 
 def analyze_company(payload: AnalyzeExportRequest) -> Dict[str, object]:
@@ -46,7 +46,7 @@ def analyze_company(payload: AnalyzeExportRequest) -> Dict[str, object]:
     elif payload.export_experience == "advanced":
         strengths.append("기존 수출 운영 경험을 활용한 확장 전략 수립 가능")
 
-    if _is_food_related(payload.industry, payload.product):
+    if is_food_related(payload.industry, payload.product):
         readiness_score -= 5
         strengths.append("K-푸드 선호 확산에 따라 스토리텔링 요소가 강점으로 작동 가능")
         weaknesses.append("식품 수출은 국가별 인증, 라벨링, 위생 규정 대응 부담이 큼")
@@ -74,9 +74,3 @@ def analyze_company(payload: AnalyzeExportRequest) -> Dict[str, object]:
         "weaknesses": weaknesses,
         "suggested_preparation": suggested_preparation,
     }
-
-
-def _is_food_related(industry: str, product: str) -> bool:
-    text = "%s %s" % (industry.lower(), product.lower())
-    keywords = ["food", "kimchi", "beverage", "snack", "agri", "frozen", "sauce", *FOOD_KO]
-    return any(keyword in text for keyword in keywords)

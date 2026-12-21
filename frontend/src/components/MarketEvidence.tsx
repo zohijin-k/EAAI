@@ -54,7 +54,7 @@ const terms = [
 export function scoreGap(report: AnalyzeExportResponse) {
   const [first, second] = report.country_scores;
   const provenance = report.provenance;
-  if (!second || first.country !== report.recommended_country || provenance?.score_engine_version !== "2") return null;
+  if (!second || first.country !== report.recommended_country || !provenance || !["2", "3"].includes(provenance.score_engine_version)) return null;
   const weights = provenance.score_weights;
   if (first.risk_score == null || second.risk_score == null || !weights) return null;
   const delta = first.export_suitability_score - second.export_suitability_score;

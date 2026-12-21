@@ -26,7 +26,7 @@ from services.adapters import ksure_adapter
 from services.openai_service import get_ai_mode, get_ai_status
 from services.provenance import build_provenance
 from services.public_data_service import get_public_data_mode
-from services.score_engine import calculate_country_scores
+from services.score_engine import calculate_country_scores, select_report_countries
 
 
 load_dotenv()
@@ -222,14 +222,23 @@ def readiness() -> Dict[str, Any]:
 def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
     company_profile = analyze_company(payload)
     candidate_countries = recommend_markets(company_profile, payload)
-    risk_analysis = analyze_risks(candidate_countries, payload)
+    all_risks = analyze_risks(candidate_countries, payload)
     regulation_analysis = analyze_regulations(candidate_countries, payload)
-    scored_countries = calculate_country_scores(
+    ranked = calculate_country_scores(
         candidate_countries=candidate_countries,
         company_profile=company_profile,
-        risk_analysis=risk_analysis,
+        risk_analysis=all_risks,
         regulation_analysis=regulation_analysis,
     )
+    # 생성·검토에는 보고서에 실릴 국가의 자료만 같은 순서로 전달한다.
+    scored_countries = [
+        {key: value for key, value in row.items() if key != "fit_components"}
+        for row in select_report_countries(ranked)
+    ]
+    names = [row["country"] for row in scored_countries]
+    risks_by_name = {row["country"]: row for row in all_risks}
+    risk_analysis = [risks_by_name[name] for name in names]
+    regulation_analysis = {name: regulation_analysis[name] for name in names}
     strategy = generate_strategy(
         company_profile=company_profile,
         payload=payload,
@@ -248,7 +257,8 @@ def _run_pipeline(payload: AnalyzeExportRequest) -> AnalyzeExportResponse:
     provenance = build_provenance(
         request_payload=payload.model_dump(),
         company_readiness=company_profile["company_readiness_score"],
-        risk_analysis=risk_analysis,
+        risk_analysis=all_risks,
+        ranked=ranked,
         public_data_mode=get_public_data_mode(),
         ai_mode=get_ai_mode(),
         ai_metadata=ai_metadata,

@@ -2,7 +2,7 @@ from typing import Dict, List, Optional, Tuple
 
 # 산식(가중치·변환표·반올림 규칙)을 바꾸면 올린다. 응답 provenance 에 실려
 # '어느 버전의 산식으로 계산한 점수인지'를 남긴다.
-SCORE_ENGINE_VERSION = "2"
+SCORE_ENGINE_VERSION = "3"
 
 # K-SURE 위험등급(riskIdx) -> risk_score 변환표.
 # RI1(안전) -> 100 ... RI5(위험) -> 20.
@@ -162,7 +162,11 @@ def calculate_country_scores(
         reverse=True,
     )
 
-    # 사용자가 고른 국가가 4위 이하여도 점수와 근거를 확인할 수 있게 함께 돌려준다.
+    return scored_results
+
+
+def select_report_countries(scored_results: List[Dict[str, object]]) -> List[Dict[str, object]]:
+    """전체 순위를 확정한 뒤 상위 세 나라와 별도 목표국만 보고서에 포함한다."""
     return scored_results[:3] + [item for item in scored_results[3:] if item.get("preferred")]
 
 

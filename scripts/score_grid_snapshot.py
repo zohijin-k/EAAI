@@ -58,10 +58,12 @@ def compare(before_path, after_path):
     before = json.load(open(before_path, encoding="utf-8"))
     after = json.load(open(after_path, encoding="utf-8"))
     assert len(before) == len(after)
-    score_diffs = rec_diffs = 0
+    score_diffs = rec_diffs = top_three_diffs = 0
     examples = []
     for b, a in zip(before, after):
         assert b["input"] == a["input"]
+        if {c for c, _ in b["scores"][:3]} != {c for c, _ in a["scores"][:3]}:
+            top_three_diffs += 1
         if b["scores"] != a["scores"]:
             score_diffs += 1
             if len(examples) < 5:
@@ -69,6 +71,7 @@ def compare(before_path, after_path):
         if b["recommended_country"] != a["recommended_country"]:
             rec_diffs += 1
     print(json.dumps({"inputs": len(after), "inputs_with_score_change": score_diffs,
+                      "inputs_with_top_three_set_change": top_three_diffs,
                       "inputs_with_recommendation_change": rec_diffs, "examples": examples},
                      ensure_ascii=False, indent=2))
 

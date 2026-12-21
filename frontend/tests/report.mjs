@@ -47,6 +47,11 @@ try {
   const unknown = render(MerchandiseImports, { countries: [{ country: "Canada" }] });
   assert(unknown.includes("자료 없음") && !unknown.includes("NaN"));
   assert.equal(scoreGap({ ...report, provenance: null }), null);
+  const withVersion = score_engine_version => ({
+    ...report, provenance: { ...report.provenance, score_engine_version }
+  });
+  assert.deepEqual(scoreGap(withVersion("3")), scoreGap(withVersion("2")));
+  assert.equal(scoreGap(withVersion("unknown")), null);
   const [one, two] = report.country_scores;
   const tie = (extra) => scoreGap({ ...report, country_scores: [one, { ...one, country: two.country, ...extra }] });
   assert(tie({ export_fit: one.export_fit - 1 }).note.includes("수출 적합성 점수"));

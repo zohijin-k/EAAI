@@ -113,9 +113,9 @@ ai_context(입력 근거) ─► run_ai_json_task()
 
 ```json
 "provenance": {
-  "generated_at": "2026-12-13T23:24:06+09:00",
+  "generated_at": "…",
   "input_sha256": "…",
-  "score_engine_version": "2",
+  "score_engine_version": "3",
   "score_weights": {"market_size": 0.2, "growth_potential": 0.2, "export_fit": 0.25,
                     "competition_score": 0.1, "risk_score": 0.2, "company_readiness": 0.05},
   "public_data_mode": "real", "ai_mode": "mock",
@@ -130,3 +130,14 @@ ai_context(입력 근거) ─► run_ai_json_task()
 
 `input_sha256` + `score_engine_version` + `ksure_dataset_sha256` 가 같으면 `country_scores` 와
 `recommended_country` 는 같아야 한다. 이 성질은 `tests/test_reproducibility.py` 가 고정한다.
+
+
+### 전체 채점과 보고서 범위
+
+v3의 `provenance.candidate_ranking`은 최종 순위대로 모든 후보를 담는다. 국가명으로
+`country_risk_sources`를 연결하면 채점에 사용한 등급이 실측인지 예시인지 확인할 수 있다.
+`fit_components`에서 기본점, 기업 규모, 시장 여건, 진입 장벽, 식품 가산점, 목표국 가산점,
+100점 초과분 조정을 합하면 `export_fit`이다. 점수 재현에는 산식과 함께 예시 데이터·매핑 버전도 확인한다.
+
+`country_scores`와 `risk_summary`에는 상위 3개국과 순위 밖 목표국만 같은 순서로 담는다.
+전략 생성과 검토에도 이 나라들의 자료만 전달한다. 채점 내역 전체는 모델에 보내지 않는다.

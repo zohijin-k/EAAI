@@ -25,3 +25,6 @@ def test_complete_offline_replay(monkeypatch):
     assert flagged == [i for i in range(1, 31) if i not in {10, 13, 14, 17, 25}]
     with pytest.raises(ValueError, match="Incomplete"):
         replay({"cases": data["cases"][:-1]})
+    data["cases"][0]["evidence"]["country_scores"][0]["export_suitability_score"] += 1
+    with pytest.raises(ValueError, match="Fixture drift"):
+        replay(data)

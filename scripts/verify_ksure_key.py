@@ -196,7 +196,8 @@ def _offline_pipeline_check(ka):
         "fallback_reason": s.get("fallback_reason"),
     } for s in risk_sources]
     return {
-        "countries_scored": len(result.get("country_scores", [])),
+        "countries_scored": len(risk_sources),
+        "countries_reported": len(result["country_scores"]),
         "risk_status_counts": _count(s.get("risk_data_status") for s in risk_sources),
         "per_country": per_country,
     }

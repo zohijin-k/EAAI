@@ -40,6 +40,7 @@ def build_provenance(
     request_payload: Dict[str, Any],
     company_readiness: int,
     risk_analysis: List[Dict[str, Any]],
+    ranked: List[Dict[str, Any]],
     public_data_mode: str,
     ai_mode: str,
     ai_metadata: Optional[Dict[str, Any]],
@@ -85,6 +86,14 @@ def build_provenance(
         "ai_mode": ai_mode,
         "ksure_dataset_sha256": dataset_sha,
         "country_risk_sources": country_sources,
+        # 화면 표시 대상 밖의 나라까지 포함해 탈락 이유와 적용된 가산점을 재현한다.
+        "candidate_ranking": [
+            {key: row[key] for key in (
+                "country", "market_size", "growth_potential", "competition_intensity",
+                "export_fit", "fit_components", "risk_score", "export_suitability_score", "preferred",
+            )}
+            for row in ranked
+        ],
         "example_data_fields": list(EXAMPLE_DATA_FIELDS),
         "deterministic_fields": ["recommended_country", "country_scores", "required_certifications"],
         "ai_generated_fields": ai_fields,

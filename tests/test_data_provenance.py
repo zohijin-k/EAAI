@@ -176,8 +176,16 @@ def test_refresh_is_visible_only_on_the_next_analysis(monkeypatch):
     for body, snapshot, grade in [(first, before, "RI2"), (second, after, "RI5")]:
         prov = body["provenance"]
         assert prov["ksure_dataset_sha256"] == snapshot[1]["dataset_sha256"]
-        assert {s["risk_index"] for s in prov["country_risk_sources"]} == {grade}
-        assert {s["risk_index"] for s in body["country_scores"]} == {grade}
+        sources = {s["country"]: s for s in prov["country_risk_sources"]}
+        assert set(sources) == set(ka.COUNTRY_NAME_MAP) | {"Germany"}
+        assert {sources[name]["risk_index"] for name in ka.COUNTRY_NAME_MAP} == {grade}
+        assert sources["Germany"]["risk_index"] is None
+        assert sources["Germany"]["fallback_reason"] == "country_not_mapped"
+        for score in body["country_scores"]:
+            if score["country"] == "Germany":
+                assert (score["risk_index"], score["data_source"]) == ("RI3", "mock")
+            else:
+                assert (score["risk_index"], score["data_source"]) == (grade, "K-SURE")
 
 
 @pytest.mark.parametrize("grade", ["RI9", "RI2.9", 2.9, "2RI", "RIRI2", None, "Infinity"])
@@ -188,7 +196,8 @@ def test_invalid_grade_does_not_claim_live_provenance(monkeypatch, grade):
     for source in body["provenance"]["country_risk_sources"]:
         assert source["risk_data_status"] == "mock"
         assert source["risk_index"] is None
-        assert source["fallback_reason"] == "invalid_risk_index"
+        expected = "country_not_mapped" if source["country"] == "Germany" else "invalid_risk_index"
+        assert source["fallback_reason"] == expected
     assert all(c["data_source"] == "mock" for c in body["country_scores"])
 
 

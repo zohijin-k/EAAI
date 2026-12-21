@@ -87,6 +87,15 @@ export interface Provenance {
   public_data_mode: string;
   ai_mode: string;
   ksure_dataset_sha256: string | null;
+  candidate_ranking?: (Pick<CountryScore,
+    "country" | "market_size" | "growth_potential" | "competition_intensity" |
+    "export_fit" | "export_suitability_score"
+  > & {
+    preferred: boolean;
+    risk_score: number;
+    fit_components: Record<"base" | "company_size" | "market" | "entry_barrier" |
+      "food" | "target" | "cap_adjustment", number>;
+  })[];
   country_risk_sources: {
     country: string;
     risk_data_status: string;

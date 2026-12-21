@@ -29,3 +29,9 @@ def canonical_country(value: Optional[str]) -> Optional[str]:
     if not text:
         return None
     return _COUNTRY_BY_ALIAS.get(text.casefold()) or _COUNTRY_BY_ALIAS.get(text.casefold().replace(" ", "")) or text
+
+
+def is_food_related(industry: str, product: str) -> bool:
+    """기업 준비도와 국가별 식품 적합도에 같은 품목 기준을 적용한다."""
+    text = (industry + " " + product).casefold()
+    return any(word in text for word in ("food", "kimchi", "beverage", "snack", "agri", "frozen", "sauce", *FOOD_KO))

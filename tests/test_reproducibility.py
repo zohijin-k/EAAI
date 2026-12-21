@@ -105,7 +105,7 @@ def test_golden_demo_scores(mock_env):
     assert got == [("Vietnam", 75, "RI3"), ("United Arab Emirates", 72, "RI3"), ("Japan", 72, "RI2"),
                    ("United States", 65, "RI4")]
     assert result["recommended_country"] == "Vietnam"
-    assert result["provenance"]["score_engine_version"] == "2"
+    assert result["provenance"]["score_engine_version"] == "3"
 
 
 def test_identical_across_processes_and_hash_seeds(tmp_path):

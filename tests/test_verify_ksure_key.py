@@ -91,7 +91,7 @@ def test_dry_run_makes_no_upstream_call(server, capsys):
     report = json.loads(out)
     assert report["upstream_calls_made"] == 0
     assert all(c["found"] for c in report["coverage_synthetic"].values())
-    assert report["offline_pipeline_with_synthetic_rows"]["risk_status_counts"] == {"live": 4}
+    assert report["offline_pipeline_with_synthetic_rows"]["risk_status_counts"] == {"live": 4, "mock": 1}
     _no_secret_or_values_in(out)
 
 
@@ -120,8 +120,17 @@ def test_full_1994_rows_in_two_calls_with_country_and_industry_coverage(server, 
         assert entry["found"] and entry["matched_by"] == "name", country
         assert entry["industries"] == {name: "exact_name" for name in FIVE}, country
         assert "candidates_in_dataset" not in entry and "industries_in_dataset" not in entry
-    assert report["offline_pipeline"]["risk_status_counts"] == {"live": 4}
-    assert {c["industry_match_type"] for c in report["offline_pipeline"]["per_country"]} == {"exact_name"}
+    assert report["offline_pipeline"]["risk_status_counts"] == {"live": 4, "mock": 1}
+    pipeline = report["offline_pipeline"]
+    assert pipeline["countries_scored"] == 5
+    assert pipeline["countries_reported"] in (3, 4)
+    sources = {row["country"]: row for row in pipeline["per_country"]}
+    assert set(sources) == set(report["coverage"]) | {"Germany"}
+    for country in report["coverage"]:
+        assert sources[country]["industry_match_type"] == "exact_name"
+        assert sources[country]["risk_data_status"] == "live"
+    assert sources["Germany"]["industry_match_type"] is None
+    assert sources["Germany"]["fallback_reason"] == "country_not_mapped"
     ready = report["ready_after_scan"]
     assert ready["state"] == "live" and ready["rows_cached"] == ready["cache_total_count"] == 1994
     assert ready["last_scan"]["complete"] is True

@@ -11,7 +11,7 @@ from agents.risk_agent import analyze_risks
 from agents.strategy_agent import generate_strategy
 from schemas import AnalyzeExportRequest
 from services import public_data_service
-from services.score_engine import calculate_country_scores
+from services.score_engine import calculate_country_scores, select_report_countries
 
 
 SAMPLE_REQUEST = {
@@ -36,6 +36,7 @@ def _run_pipeline(payload_dict):
         risk_analysis=risk_analysis,
         regulation_analysis=regulation_analysis,
     )
+    scored = select_report_countries(scored)
     strategy = generate_strategy(
         company_profile=company_profile,
         payload=payload,

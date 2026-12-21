@@ -83,16 +83,40 @@ def probe(client, example):
                 seconds=round(body["total_duration"] / 1e9, 3))
 
 
+# The committed v2 run predates versioned checkpoints. Its original prompts and
+# fallback text were verified against 55ff8d9. Never score old answers against a
+# newly recommended country or use new certifications to repair an old answer.
+V2_FIXTURE_SHA256 = "23839bd2874549afae8dabe3d8156cd5fbd82c1542023880ada6e319a00511f1"
+
+
+def _archived_fixture(evidence):
+    return {"evidence": evidence, "fallback": {
+        "executive_summary": evidence["recommended_country"] + "의 예시 점수가 가장 높습니다.",
+        "market_entry_strategy": {"pricing_strategy": "초기에는 테스트 물량 중심의 진입 가격을 제시하되, 인증 완료와 재주문 가능성이 확인되면 물류비와 프로모션 비용을 반영한 정상 마진 체계로 전환합니다."},
+        "certification_actions": evidence["required_certifications"],
+    }}
+
+
 def replay(report):
     """Compare a frozen set of generated responses, without invoking a model."""
     from services.ai_grounding import enforce_grounding, check_grounding
+    from services.provenance import canonical_sha256
+    from services.score_engine import SCORE_ENGINE_VERSION
     expected = list(inputs())
     cases = report["cases"]
     if len(cases) != len(expected):
         raise ValueError("Incomplete run")
+    version = report.get("score_engine_version", "2")
+    if version == "2":
+        examples = [_archived_fixture(case["evidence"]) for case in cases]
+        if canonical_sha256(examples) != V2_FIXTURE_SHA256:
+            raise ValueError("Fixture drift in archived run")
+    elif version == SCORE_ENGINE_VERSION:
+        examples = [fixture(payload) for payload in expected]
+    else:
+        raise ValueError("Unsupported score engine version")
     baseline, current, remaining, changed = Counter(), Counter(), Counter(), []
-    for i, (case, payload) in enumerate(zip(cases, expected), 1):
-        example = fixture(payload)
+    for i, (case, example) in enumerate(zip(cases, examples), 1):
         if case["evidence"] != example["evidence"]:
             raise ValueError(f"Fixture drift in case {i}")
         adjusted, checks = enforce_grounding(case["raw"], example["fallback"], case["evidence"])
@@ -112,11 +136,12 @@ def replay(report):
 
 
 def run(path):
+    from services.score_engine import SCORE_ENGINE_VERSION
     client = requests.Session()
     client.trust_env = False
     models = client.get("http://127.0.0.1:11434/api/tags", timeout=10).json()["models"]
     digest = next(m["digest"] for m in models if m["name"] == MODEL)
-    header = dict(model=MODEL, digest=digest, options=OPTIONS, prompt=PROMPT,
+    header = dict(score_engine_version=SCORE_ENGINE_VERSION, model=MODEL, digest=digest, options=OPTIONS, prompt=PROMPT,
                   schema=SCHEMA, data="mock", paid_api_requests=0)
     report = json.loads(path.read_text()) if path.exists() else dict(**header, cases=[])
     if any(report.get(k) != v for k, v in header.items()):
