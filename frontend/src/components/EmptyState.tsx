@@ -7,7 +7,7 @@ const WORKFLOW_PREVIEW = [
   { icon: "🛡", label: "Risk" },
   { icon: "📋", label: "Regulation" },
   { icon: "🎯", label: "Strategy" },
-  { icon: "🤖", label: "AI Summary" },
+  { icon: "📄", label: "Summary" },
   { icon: "🔗", label: "K-SURE API" },
 ];
 
@@ -28,14 +28,14 @@ export function EmptyState({ ksureState = null }: { ksureState?: string | null }
       {/* Top banner */}
       <div className="bg-hero-gradient px-5 py-7 sm:px-8 sm:py-8">
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-accent-400 mb-2">
-          AI Export Report
+          수출 분석 보고서
         </p>
         <h2 className="text-2xl font-extrabold text-white leading-tight">
           기업 정보를 입력하면<br />
-          AI Export Report가 생성됩니다
+          후보국별 점수와 근거를 볼 수 있습니다
         </h2>
         <p className="mt-2 text-sm text-slate-300 leading-6">
-          추천 국가 · 리스크 · 인증 · 로드맵을 한 번에 확인하세요
+          국가별 위험등급과 수출 준비 절차를 함께 확인하세요.
         </p>
 
         {/* Workflow preview animation */}
@@ -88,34 +88,34 @@ export function EmptyState({ ksureState = null }: { ksureState?: string | null }
           <FeatureCard
             icon="🏆"
             title="추천 국가 TOP3"
-            body="수출 적합도 점수로 Gold·Silver·Bronze 랭킹"
+            body="상위 3개국의 점수와 1·2위 차이"
           />
           <FeatureCard
             icon="🛡"
-            title="K-SURE Risk Dashboard"
-            body="K-SURE 공공데이터 기반 국가별 리스크 분석"
+            title="국가별 위험등급"
+            body="K-SURE 자료와 예시 등급 구분"
           />
           <FeatureCard
             icon="🗺"
             title="실행 로드맵"
-            body="5단계 수출 실행 플랜 자동 생성"
+            body="수출 준비부터 초도 계약까지 5단계"
           />
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FeatureCard
             icon="✅"
             title="인증/규제 체크리스트"
-            body="HACCP · FDA · 원산지 인증 준비 현황"
+            body="HACCP · FDA · 원산지 인증 등 확인 항목 예시"
           />
           <FeatureCard
             icon="📊"
-            title="전략 그리드"
+            title="시장 진출 전략"
             body="시장진입·포지셔닝·채널·가격 전략 4종"
           />
           <FeatureCard
             icon="📄"
-            title="AI Report Preview"
-            body="Executive Summary 포함 PDF 미리보기"
+            title="PDF 보고서"
+            body="분석 요약과 국가별 비교표 저장"
           />
         </div>
       </div>

@@ -10,15 +10,15 @@ export function LoadingOverlay() {
           </div>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-accent-500">
-              AI Export Analysis
+              수출 시장 분석
             </p>
             <h2 className="text-xl font-extrabold text-navy-950">
-              Multi-Agent 분석 실행 중
+              보고서를 작성하고 있습니다
             </h2>
           </div>
         </div>
         <p className="text-sm text-slate-500 leading-6 mb-2">
-          Company · Market · K-SURE · Regulation · Strategy Agent가 순차 수행 중입니다.
+          아래는 보고서에 포함되는 분석 항목입니다.
         </p>
         <LoadingAgentSteps />
       </div>

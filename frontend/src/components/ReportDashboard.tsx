@@ -97,7 +97,7 @@ export function ReportDashboard({ report, submittedForm, presentation = false }:
         </div>
       )}
       <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3 text-xs text-slate-500">
-        ℹ️ 시장규모·성장성·경쟁도·인증 요건은 예시(데모) 값입니다(KOTRA·EXIM 미연동). 실제 공공데이터는 K-SURE 위험지수뿐입니다.
+        ℹ️ 시장 지표와 인증 요건은 예시입니다. 세계은행 수입 통계는 국가별 비교용이며 추천 점수에 반영하지 않습니다.
       </div>
       {ksureDataStatus === "cached" && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-700">

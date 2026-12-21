@@ -8,7 +8,7 @@ export function Header({ ksureState = null }: { ksureState?: string | null }) {
       ? "K-SURE CACHED"
       : ksureState === "warming"
       ? "K-SURE 준비 중"
-      : "K-SURE DEMO DATA";
+      : "K-SURE 예시 자료";
   return (
     <header className="relative overflow-hidden bg-hero-gradient">
       {/* Grid overlay */}
@@ -53,24 +53,23 @@ export function Header({ ksureState = null }: { ksureState?: string | null }) {
               {ksureLabel}
             </span>
             <span className="rounded-full border border-slate-200/70 bg-white px-4 py-2 text-xs font-semibold text-navy-950 uppercase tracking-[0.18em] shadow-sm">
-              산업통상부 공공데이터 기반
+              수출 시장 분석
             </span>
           </div>
 
           <h1 className="text-[39px] font-extrabold leading-[1.08] tracking-tight text-white [text-wrap:balance] sm:text-[50px] lg:text-[62px]">
-            AI가 기업의<br />
+            우리 제품,<br />
             <span className="bg-gradient-to-r from-mint-200 via-emerald-300 to-mint-100 bg-clip-text text-transparent">
-              첫 번째
-            </span>{" "}
-            수출<br />
-            담당자가 됩니다.
+              어느 나라에
+            </span><br />
+            수출할까요?
           </h1>
 
           <p className="mt-7 max-w-lg text-[17px] font-medium leading-8 text-slate-100">
-            기업 정보를 입력하면 AI Multi-Agent가
+            기업과 품목에 맞는 수출 시장을 비교합니다.
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {["시장분석", "리스크", "인증", "로드맵"].map((tag) => (
+            {["시장성", "국가별 위험", "인증 요건", "진출 계획"].map((tag) => (
               <span
                 key={tag}
                 className="rounded-full border border-mint-200/35 bg-mint-50/10 px-3 py-1 text-sm font-semibold text-mint-100"
@@ -78,7 +77,6 @@ export function Header({ ksureState = null }: { ksureState?: string | null }) {
                 {tag}
               </span>
             ))}
-            <span className="rounded-full px-3 py-1 text-sm text-slate-200">을 자동 생성합니다.</span>
           </div>
 
           <div className="mt-10 flex flex-wrap items-center gap-3 sm:gap-4">
@@ -116,7 +114,7 @@ export function Header({ ksureState = null }: { ksureState?: string | null }) {
           <HeroMapPanel />
           {/* 떠 있는 국가 카드의 점수는 장식용 고정값이라 분석 결과로 오해하지 않게 표시한다. */}
           <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-navy-950/60 px-3 py-1 text-[10px] font-semibold tracking-[0.12em] text-slate-300">
-            예시 화면 · 실제 분석 결과 아님
+            국가별 점수 예시
           </span>
         </div>
       </div>

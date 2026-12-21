@@ -11,10 +11,10 @@ export function DemoModeBanner({ ksureState = null, aiMode = null }: { ksureStat
           </div>
           <div className="min-w-0">
             <p className="text-xs font-bold text-accent-700">
-              Mock + Real Adapter 기반 발표용 데모 모드
+              시연용 데이터 안내
             </p>
             <p className="text-[11px] text-accent-600 mt-0.5">
-              K-SURE 위험지수 API: 키·real 모드에서만 실데이터 · KOTRA / EXIM 미연동(예시 데이터)
+              시장 지표와 인증 정보는 예시입니다. 위험등급 출처는 국가별로 표시합니다.
             </p>
           </div>
         </div>
@@ -23,7 +23,7 @@ export function DemoModeBanner({ ksureState = null, aiMode = null }: { ksureStat
             {ksureState === null ? "K-SURE 상태 확인 중" : ksureDataLabel(ksureState)}
           </span>
           <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-            {aiMode === "real" ? "AI LLM 설정됨" : "AI mock 템플릿"}
+            {aiMode === "real" ? "AI 사용 설정" : aiMode === "mock" ? "템플릿 사용" : "작성 방식 확인 중"}
           </span>
           <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
             KOTRA · EXIM 미연동

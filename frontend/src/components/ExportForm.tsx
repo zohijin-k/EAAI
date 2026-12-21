@@ -38,7 +38,7 @@ export function ExportForm({
         </div>
         <h2 className="text-lg font-extrabold text-white">기업 기본 정보 입력</h2>
         <p className="mt-0.5 text-xs text-slate-400">
-          AI Multi-Agent가 수출 전략 보고서를 자동 생성합니다
+          입력한 조건을 바탕으로 후보국별 적합도를 계산합니다.
         </p>
       </div>
 
@@ -52,7 +52,7 @@ export function ExportForm({
               disabled={loading}
               className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-[11px] font-bold text-slate-600 transition-colors hover:border-accent-300 hover:text-accent-600 disabled:opacity-60"
             >
-              🥬 김치 수출 데모 불러오기
+              김치 수출 예시 불러오기
             </button>
           )}
           {onRunDemo && (
@@ -62,7 +62,7 @@ export function ExportForm({
               disabled={loading}
               className="flex items-center gap-1.5 rounded-full border border-accent-300 bg-accent-50 px-3.5 py-1.5 text-[11px] font-bold text-accent-700 transition-colors hover:bg-accent-100 disabled:opacity-60"
             >
-              ⚡ 데모 분석 시작
+              예시로 분석하기
             </button>
           )}
         </div>
@@ -132,7 +132,7 @@ export function ExportForm({
                   transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
                   className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white block"
                 />
-                <span>AI Agent 분석 중...</span>
+                <span>분석 중…</span>
               </>
             ) : (
               <>
@@ -143,14 +143,14 @@ export function ExportForm({
                 >
                   ⚡
                 </motion.span>
-                <span>AI 수출 전략 분석하기</span>
+                <span>수출 시장 분석하기</span>
               </>
             )}
           </motion.button>
         </div>
 
         <p className="text-center text-[11px] text-slate-400">
-          시장분석 · 리스크 · 인증/규제 · 실행 로드맵 자동 생성
+          분석 결과는 PDF로 저장할 수 있습니다.
         </p>
       </form>
     </section>

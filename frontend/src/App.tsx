@@ -237,12 +237,12 @@ export default function App() {
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-base">💡</span>
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">
-                      Demo Guide
+                      점수 산정 기준
                     </p>
                   </div>
                   <p className="text-xs leading-6 text-slate-500">
-                    추천 국가는 시장성 · 성장성 · 경쟁도 · 리스크 · 인증 난이도 · 기업 준비도를 종합한{" "}
-                    <strong className="text-navy-950">Export Suitability Score</strong>로 계산됩니다.
+                    <strong className="text-navy-950">수출 적합도</strong>는 시장 규모 20%, 성장성 20%, 수출 적합성 25%,
+                    경쟁 여건 10%, 위험 점수 20%, 기업 준비도 5%로 계산합니다. 인증과 수입 통계는 참고 자료입니다.
                   </p>
                 </div>
               </>
@@ -343,13 +343,13 @@ function LoadingPanel() {
         </div>
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-accent-500 mb-1">
-            AI Multi-Agent
+            수출 시장 분석
           </p>
           <h2 className="text-2xl font-extrabold text-navy-950">분석 실행 중...</h2>
         </div>
       </div>
       <p className="text-sm text-slate-500 leading-6 ml-[76px] mb-6">
-        Company · Market · K-SURE · Regulation · Strategy Agent가 수출 전략 보고서를 생성하고 있습니다.
+        후보국별 점수와 진출 전략을 정리하고 있습니다.
       </p>
       <LoadingAgentSteps />
     </div>
