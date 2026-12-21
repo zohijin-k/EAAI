@@ -8,6 +8,7 @@ import os
 import socket
 import sys
 import time
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -94,12 +95,31 @@ def test_non_retryable_failure_is_one_call_then_cooldown(upstream, mode, kind):
 
 def test_rate_limited_respects_retry_after(upstream, monkeypatch):
     monkeypatch.setenv("KSURE_FAILURE_COOLDOWN_SECONDS", "1")
+    # 어댑터의 시계만 제어해 실제 HTTP 서버와 다른 테스트의 시간은 건드리지 않는다.
+    clock = Mock(wraps=time)
+    start = time.time()
+    clock.time.return_value = start
+    monkeypatch.setattr(ka, "time", clock)
     upstream.set(mode="http429")  # 모의 서버는 Retry-After: 7 을 보낸다
     ka.get_dataset()
     assert upstream.calls == 1
     status = ka.get_cache_status()
     assert status["last_failure_kind"] == "rate_limited"
-    assert status["cooldown_remaining_seconds"] >= 5   # 기본 1초보다 Retry-After(7초)를 따른다
+    assert status["cooldown_remaining_seconds"] == 7
+
+    upstream.set(mode="ok")
+    clock.time.return_value = start + 6.999
+    items, meta = ka.get_dataset()
+    assert not items and meta["fallback_reason"] == "upstream_cooldown"
+    assert upstream.calls == 1
+
+    clock.time.return_value = start + 7
+    items, meta = ka.get_dataset()
+    assert items and meta["status"] == "live"
+    assert upstream.calls == 2
+    assert ka.get_cache_status()["last_failure_kind"] is None
+    ka.get_dataset()
+    assert upstream.calls == 2  # 복구 후에는 캐시 사용
 
 
 def test_server_error_is_retried_but_scan_stops(upstream, monkeypatch):

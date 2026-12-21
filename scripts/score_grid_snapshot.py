@@ -34,7 +34,7 @@ def grid():
                "company_size": size, "export_experience": exp, "target_country": target}
 
 
-def snapshot(repo_root):
+def snapshot(repo_root, reports=False):
     os.environ.update({"PUBLIC_DATA_MODE": "mock", "AI_MODE": "mock",
                        "ENABLE_STARTUP_WARMUP": "false", "LOG_LEVEL": "ERROR"})
     sys.path.insert(0, os.path.abspath(repo_root))
@@ -43,6 +43,9 @@ def snapshot(repo_root):
     rows = []
     for payload in grid():
         result = app_main._run_pipeline(app_main.AnalyzeExportRequest(**payload)).model_dump()
+        if reports:
+            rows.append({key: result[key] for key in ("recommended_country", "country_scores", "provenance")})
+            continue
         rows.append({
             "input": payload,
             "recommended_country": result["recommended_country"],
@@ -74,12 +77,21 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo-root", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     parser.add_argument("--out")
+    parser.add_argument("--reports", action="store_true", help="화면 점수 검증용 국가별 산식 입력과 출처 출력")
     parser.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"))
     args = parser.parse_args()
     if args.compare:
         compare(*args.compare)
         return 0
-    rows = snapshot(args.repo_root)
+    rows = snapshot(args.repo_root, reports=args.reports)
+    if args.reports:
+        # stdout은 프런트엔드 검사로 바로 전달할 수 있도록 JSON만 출력한다.
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                json.dump(rows, fh, ensure_ascii=False)
+        else:
+            json.dump(rows, sys.stdout, ensure_ascii=False)
+        return 0
     print(json.dumps({
         "inputs": len(rows),
         "winners": dict(Counter(row["recommended_country"] for row in rows)),
