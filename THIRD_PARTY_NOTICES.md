@@ -11,7 +11,7 @@
 
 출처: https://www.data.go.kr/data/15132755/openapi.do
 
-KOTRA·한국수출입은행 데이터는 사용하지 않는다(어댑터가 자리표시자, [docs/data_sources.md](./docs/data_sources.md)).
+2026년 12월 21일 기준으로 품목별 무역 통계에는 UN Comtrade와 관세청 자료를 사용한다. KOTRA 수출유망추천정보와 상품DB는 비교 화면에서 참고용으로 조회한다. 한국수출입은행은 연동하지 않았다. [품목별 조회 기준](docs/data_sources.md)과 [세계은행 지표의 출처 및 가공 방법](docs/report_checks.md)을 참고한다.
 
 ## 백엔드 Python 패키지 (`requirements.txt`, 설치된 패키지 메타데이터 기준)
 
