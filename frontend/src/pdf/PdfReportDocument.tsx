@@ -1,3 +1,4 @@
+import { FoodImports } from "../components/FoodImports";
 import { countrySource } from "../utils/sourceLabels";
 import type { ReactNode } from "react";
 import type {
@@ -175,6 +176,7 @@ export function PdfReportDocument({
             ))}
           </tbody>
         </table>
+        <FoodImports countries={report.country_scores} form={form} print />
       </Section>
 
       {/* ═════════ PUBLIC DATA ═════════ */}

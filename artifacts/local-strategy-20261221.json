@@ -1,0 +1,57 @@
+{
+  "model": "qwen3:4b",
+  "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+  "reviewer": false,
+  "data": "mock",
+  "paid_api_requests": 0,
+  "cases": [
+    {
+      "input_tokens": 3056,
+      "output_tokens": 1104,
+      "seconds": 74.38,
+      "violations": [
+        "ungrounded_number",
+        "ungrounded_number",
+        "ungrounded_number",
+        "missing_certification"
+      ],
+      "replaced_fields": [
+        "assumptions",
+        "certification_actions",
+        "market_entry_strategy.pricing_strategy",
+        "mitigations"
+      ],
+      "remaining": [],
+      "industry": "food",
+      "recommended": "Vietnam"
+    },
+    {
+      "input_tokens": 2608,
+      "output_tokens": 1180,
+      "seconds": 70.61,
+      "violations": [
+        "ungrounded_number"
+      ],
+      "replaced_fields": [
+        "market_entry_strategy.pricing_strategy"
+      ],
+      "remaining": [],
+      "industry": "cosmetics",
+      "recommended": "Vietnam"
+    },
+    {
+      "input_tokens": 2548,
+      "output_tokens": 1126,
+      "seconds": 67.75,
+      "violations": [
+        "missing_certification"
+      ],
+      "replaced_fields": [
+        "certification_actions"
+      ],
+      "remaining": [],
+      "industry": "machinery",
+      "recommended": "Vietnam"
+    }
+  ]
+}

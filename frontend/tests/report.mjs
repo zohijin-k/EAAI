@@ -22,6 +22,17 @@ try {
       assert(rows.some((row) => row.includes(name) && row.includes(label)), name);
     }
   }
+  const { FoodImports } = await server.ssrLoadModule("/src/components/FoodImports.tsx");
+  const context = render(FoodImports, { form, countries: report.country_scores });
+  for (const output of [context, pdf]) {
+    assert(output.includes("2023년 상품 수입액 중 식품 비중"));
+    assert(output.includes("Vietnam 8.80%"));
+    assert(output.includes("United States 6.78%"));
+    assert(output.includes("TM.VAL.FOOD.ZS.UN"));
+  }
+  const other = { industry: "machinery", product: "industrial part" };
+  assert.equal(render(FoodImports, { form: other, countries: report.country_scores }), "");
+  assert(render(FoodImports, { form, countries: [{ country: "Unknown" }] }).includes("자료 없음"));
   assert(pdf.includes("선택 국가"));
   assert(pdf.includes(report.provenance.input_sha256));
   assert(pdf.includes(report.provenance.ksure_dataset_sha256));
