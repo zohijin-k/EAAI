@@ -9,6 +9,14 @@ from typing import Callable, Any, Dict, List, Optional, Tuple
 import requests
 
 # 기존 API와 검증 스크립트에서 사용하던 가져오기 경로를 유지한다.
+from services.adapters.ksure.response import (
+    _extract_items,
+    _is_success_response,
+    _looks_like_xml,
+    _parse_retry_after,
+    _result_code,
+    _total_count,
+)
 from services.adapters.ksure.matching import (
     COUNTRY_MAP,
     COUNTRY_NAME_MAP,
@@ -200,15 +208,6 @@ def dataset_fingerprint(items: Optional[List[Dict[str, Any]]]) -> Optional[str]:
 
 
 # ── 외부 조회 (bounded timeout + retry) ─────────────────────────
-def _total_count(payload: Dict[str, Any]) -> Optional[int]:
-    body = (payload.get("response") or {}).get("body") or payload.get("body") or {}
-    try:
-        value = int(str(body.get("totalCount")).strip())
-    except (TypeError, ValueError):
-        return None
-    return value if value >= 0 else None
-
-
 def _headroom(total: int) -> int:
     """총건수가 조회 사이에 조금 늘어도 한 번에 받도록 더 요청할 행 수."""
     return max(100, total // 10)
@@ -704,50 +703,6 @@ def _redact_url(url: str) -> str:
     """로그에서 serviceKey(비밀키)를 제거한다."""
     import re
     return re.sub(r"serviceKey=[^&]+", "serviceKey=***", url)
-
-
-def _extract_items(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
-    response_wrapper = payload.get("response", {})
-    body = response_wrapper.get("body", {})
-    items = body.get("items", {})
-    item = items.get("item") if isinstance(items, dict) else None
-    if item is None:
-        body = payload.get("body", {})
-        items = body.get("items", {})
-        item = items.get("item") if isinstance(items, dict) else None
-    if isinstance(item, dict):
-        return [item]
-    if isinstance(item, list):
-        return item
-    return []
-
-
-def _looks_like_xml(text: str) -> bool:
-    preview = text.lstrip()[:100]
-    return preview.startswith("<?xml") or preview.startswith("<OpenAPI_ServiceResponse")
-
-
-def _is_success_response(payload: Dict[str, Any]) -> bool:
-    response_wrapper = payload.get("response", {})
-    header = response_wrapper.get("header", {})
-    result_code = header.get("resultCode")
-    if result_code in [0, "0", "00"]:
-        return True
-    legacy_header = payload.get("header", {})
-    legacy_result_code = legacy_header.get("resultCode")
-    return legacy_result_code in [0, "0", "00"]
-
-
-def _result_code(payload: Dict[str, Any]) -> str:
-    header = payload.get("response", {}).get("header", {}) or payload.get("header", {})
-    return str(header.get("resultCode", "")).strip()
-
-
-def _parse_retry_after(value: Optional[str]) -> Optional[int]:
-    try:
-        return max(0, int(float(value))) if value else None
-    except (TypeError, ValueError):
-        return None  # HTTP-date 형식은 지원하지 않고 기본 쿨다운을 쓴다
 
 
 def _request_page_once(api_key: str, page_number: int, timeout: Tuple[float, float],
