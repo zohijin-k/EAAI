@@ -95,7 +95,7 @@ flowchart TD
 
 ## 위험지수 코드 위치
 
-[K-SURE 어댑터](services/adapters/ksure_adapter.py)가 페이지 조회, 재시도, 캐시 갱신을 담당합니다. [국가·업종 매칭](services/adapters/ksure/matching.py)은 전달받은 행만 사용하므로 API 키 없이 검증할 수 있습니다. 업종명, 코드, 부분 일치 순서로 대조하고 업종이 맞지 않으면 국가 대표값으로 구분합니다. [점수 계산](services/score_engine.py)은 이 결과를 다른 지표와 결합합니다.
+[K-SURE 어댑터](services/adapters/ksure_adapter.py)가 페이지 조회, 재시도, 캐시 갱신을 담당합니다. [응답 해석](services/adapters/ksure/response.py)은 두 가지 응답 형식에서 결과 코드와 행 수, 항목을 읽습니다. [국가·업종 매칭](services/adapters/ksure/matching.py)은 전달받은 행만 사용하므로 API 키 없이 검증할 수 있습니다. 입력한 업종을 먼저 해석하고, 매칭할 수 없을 때만 품목명으로 추정합니다. 예를 들어 기계 업종의 식품 포장기계는 기계로 분류합니다. [회귀 테스트](tests/test_ksure_matching.py)에서 한글·영문 입력을 확인합니다. 위험지수 행은 업종명, 코드, 부분 일치 순서로 대조하고 업종이 맞지 않으면 국가 대표값으로 구분합니다. [점수 계산](services/score_engine.py)은 이 결과를 다른 지표와 결합합니다.
 
 ## 로컬 실행
 
@@ -122,7 +122,7 @@ npm run dev
 
 ## 검증 결과
 
-2026년 12월 21일 백엔드 테스트 209개와 프런트엔드 빌드, 보고서 검사를 통과했습니다.
+2026년 12월 23일 백엔드 테스트 215개와 프런트엔드 빌드, 보고서 검사를 통과했습니다.
 
 | 확인 항목 | 결과 | 검증 조건 |
 | --- | --- | --- |

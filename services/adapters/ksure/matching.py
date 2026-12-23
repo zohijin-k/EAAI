@@ -49,10 +49,12 @@ INDUSTRY_MAP = [
 
 
 def resolve_industry_target(industry: str = "", product: str = "") -> Optional[Dict[str, str]]:
-    text = ("%s %s" % (industry or "", product or "")).lower()
-    for entry in INDUSTRY_MAP:
-        if any(keyword.lower() in text for keyword in entry["keywords"]):
-            return {"biztypNm": entry["biztypNm"], "biztypCd": entry["biztypCd"]}
+    """신고한 업종을 우선하며 해석할 수 없는 경우에만 품목으로 추정한다."""
+    for field in (industry, product):
+        text = (field or "").lower()
+        for entry in INDUSTRY_MAP:
+            if any(keyword.lower() in text for keyword in entry["keywords"]):
+                return {"biztypNm": entry["biztypNm"], "biztypCd": entry["biztypCd"]}
     return None
 
 
